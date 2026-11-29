@@ -227,6 +227,104 @@ func GetLogsStat(c *gin.Context) {
 	return
 }
 
+// GetLogArchiveMonths lists the monthly history-log archive tables so an
+// administrator can browse backed-up logs.
+func GetLogArchiveMonths(c *gin.Context) {
+	months, err := model.ListLogArchiveMonths()
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, months)
+}
+
+// GetLogArchiveLogs queries one monthly archive table with the same filters as
+// the live log list.
+func GetLogArchiveLogs(c *gin.Context) {
+	pageInfo := common.GetPageQuery(c)
+	logs, total, err := model.GetLogArchiveLogs(
+		c.Query("month"),
+		logFilterFromQuery(c, true),
+		pageInfo.GetStartIdx(),
+		pageInfo.GetPageSize(),
+	)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if c.GetInt("role") < common.RoleRootUser {
+		model.FormatAdminLogs(logs)
+	} else {
+		model.FormatRootLogs(logs)
+	}
+	pageInfo.SetTotal(int(total))
+	pageInfo.SetItems(logs)
+	common.ApiSuccess(c, pageInfo)
+}
+
+// GetLogArchiveStats aggregates the selected archive month using the same
+// filters as the archive list.
+func GetLogArchiveStats(c *gin.Context) {
+	stats, err := model.GetLogArchiveStats(
+		c.Query("month"),
+		logFilterFromQuery(c, true),
+	)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, stats)
+}
+
+// ExportLogArchiveLogs streams every archived log matching the search, newest
+// first. The archive export is not limited by the live log retention window:
+// the selected month bounds the data instead.
+func ExportLogArchiveLogs(c *gin.Context) {
+	filter := logFilterFromQuery(c, true)
+
+	userId := c.GetInt("id")
+	release, ok, err := service.AcquireLogExportLock(userId)
+	if err != nil {
+		common.SysError(common.LogText("failed to lock log export: %s", err.Error()))
+		common.ApiErrorT(c, "Failed to export logs")
+		return
+	}
+	if !ok {
+		common.ApiErrorT(c, "Another log export is running. Try again after it finishes.")
+		return
+	}
+	defer release()
+
+	c.Header("Content-Type", "application/x-ndjson; charset=utf-8")
+	c.Header("Cache-Control", "no-store")
+	c.Header("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+
+	count := 0
+	writeLog := func(log *model.Log) error {
+		line, err := common.Marshal(log)
+		if err != nil {
+			return err
+		}
+		if _, err := c.Writer.Write(append(line, '\n')); err != nil {
+			return err
+		}
+		count++
+		return nil
+	}
+	ctx := c.Request.Context()
+	err = model.StreamLogArchiveLogs(ctx, c.Query("month"), filter, c.GetInt("role"), writeLog)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		common.SysError(common.LogText("failed to export archived logs: %s", err.Error()))
+		common.ApiErrorT(c, "Failed to export logs")
+		return
+	}
+	common.ApiSuccess(c, gin.H{"count": count})
+}
+
 func GetLogsSelfStat(c *gin.Context) {
 	username := c.GetString("username")
 	logType, _ := strconv.Atoi(c.Query("type"))

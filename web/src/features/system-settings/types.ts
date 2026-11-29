@@ -111,7 +111,7 @@ export type LogCleanupTaskState = {
 }
 
 export type LogCleanupTaskResult = {
-  deleted_count: number
+  archived_count: number
 }
 
 export type LogCleanupTask = SystemTask<

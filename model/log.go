@@ -574,36 +574,42 @@ type LogFilter struct {
 }
 
 func (f LogFilter) apply(tx *gorm.DB) (*gorm.DB, error) {
+	return f.applyToTable(tx, "logs")
+}
+
+// applyToTable applies the filter with column qualifiers for table. The table
+// name must be an internal, already validated name (never raw user input).
+func (f LogFilter) applyToTable(tx *gorm.DB, table string) (*gorm.DB, error) {
 	var err error
 	if f.Type != LogTypeUnknown {
-		tx = tx.Where("logs.type = ?", f.Type)
+		tx = tx.Where(table+".type = ?", f.Type)
 	}
-	if tx, err = applyExplicitLogTextFilter(tx, "logs.model_name", f.ModelName); err != nil {
+	if tx, err = applyExplicitLogTextFilter(tx, table+".model_name", f.ModelName); err != nil {
 		return nil, err
 	}
-	if tx, err = applyExplicitLogTextFilter(tx, "logs.username", f.Username); err != nil {
+	if tx, err = applyExplicitLogTextFilter(tx, table+".username", f.Username); err != nil {
 		return nil, err
 	}
 	if f.TokenName != "" {
-		tx = tx.Where("logs.token_name = ?", f.TokenName)
+		tx = tx.Where(table+".token_name = ?", f.TokenName)
 	}
 	if f.RequestId != "" {
-		tx = tx.Where("logs.request_id = ?", f.RequestId)
+		tx = tx.Where(table+".request_id = ?", f.RequestId)
 	}
 	if f.UpstreamRequestId != "" {
-		tx = tx.Where("logs.upstream_request_id = ?", f.UpstreamRequestId)
+		tx = tx.Where(table+".upstream_request_id = ?", f.UpstreamRequestId)
 	}
 	if f.StartTimestamp != 0 {
-		tx = tx.Where("logs.created_at >= ?", f.StartTimestamp)
+		tx = tx.Where(table+".created_at >= ?", f.StartTimestamp)
 	}
 	if f.EndTimestamp != 0 {
-		tx = tx.Where("logs.created_at <= ?", f.EndTimestamp)
+		tx = tx.Where(table+".created_at <= ?", f.EndTimestamp)
 	}
 	if f.Channel != 0 {
-		tx = tx.Where("logs.channel_id = ?", f.Channel)
+		tx = tx.Where(table+".channel_id = ?", f.Channel)
 	}
 	if f.Group != "" {
-		tx = tx.Where("logs."+logGroupCol+" = ?", f.Group)
+		tx = tx.Where(table+"."+logGroupCol+" = ?", f.Group)
 	}
 	return tx, nil
 }
@@ -629,47 +635,57 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 		assignDisplayLogIds(logs, startIdx)
 	}
 
+	if err = fillLogChannelNames(logs); err != nil {
+		return logs, total, err
+	}
+
+	return logs, total, err
+}
+
+// fillLogChannelNames resolves channel names for a log page in one batch and
+// writes them into ChannelName.
+func fillLogChannelNames(logs []*Log) error {
 	channelIds := types.NewSet[int]()
 	for _, log := range logs {
 		if log.ChannelId != 0 {
 			channelIds.Add(log.ChannelId)
 		}
 	}
-
-	if channelIds.Len() > 0 {
-		var channels []struct {
-			Id   int    `gorm:"column:id"`
-			Name string `gorm:"column:name"`
-		}
-		if common.MemoryCacheEnabled {
-			// Cache get channel
-			for _, channelId := range channelIds.Items() {
-				if cacheChannel, err := CacheGetChannel(channelId); err == nil {
-					channels = append(channels, struct {
-						Id   int    `gorm:"column:id"`
-						Name string `gorm:"column:name"`
-					}{
-						Id:   channelId,
-						Name: cacheChannel.Name,
-					})
-				}
-			}
-		} else {
-			// Bulk query channels from DB
-			if err = DB.Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
-				return logs, total, err
-			}
-		}
-		channelMap := make(map[int]string, len(channels))
-		for _, channel := range channels {
-			channelMap[channel.Id] = channel.Name
-		}
-		for i := range logs {
-			logs[i].ChannelName = channelMap[logs[i].ChannelId]
-		}
+	if channelIds.Len() == 0 {
+		return nil
 	}
 
-	return logs, total, err
+	var channels []struct {
+		Id   int    `gorm:"column:id"`
+		Name string `gorm:"column:name"`
+	}
+	if common.MemoryCacheEnabled {
+		// Cache get channel
+		for _, channelId := range channelIds.Items() {
+			if cacheChannel, err := CacheGetChannel(channelId); err == nil {
+				channels = append(channels, struct {
+					Id   int    `gorm:"column:id"`
+					Name string `gorm:"column:name"`
+				}{
+					Id:   channelId,
+					Name: cacheChannel.Name,
+				})
+			}
+		}
+	} else {
+		// Bulk query channels from DB
+		if err := DB.Table("channels").Select("id, name").Where("id IN ?", channelIds.Items()).Find(&channels).Error; err != nil {
+			return err
+		}
+	}
+	channelMap := make(map[int]string, len(channels))
+	for _, channel := range channels {
+		channelMap[channel.Id] = channel.Name
+	}
+	for i := range logs {
+		logs[i].ChannelName = channelMap[logs[i].ChannelId]
+	}
+	return nil
 }
 
 const logSearchCountLimit = 10000
@@ -745,10 +761,17 @@ func StreamUserLogs(ctx context.Context, userId int, filter LogFilter, fn func(*
 }
 
 func streamLogs(tx *gorm.DB, order string, fn func(*Log) error) error {
+	return streamLogRows(tx, "logs", order, fn)
+}
+
+// streamLogRows streams rows from table, which must be an internal, already
+// validated table name. It is shared by the live log export and the monthly
+// archive export.
+func streamLogRows(tx *gorm.DB, table string, order string, fn func(*Log) error) error {
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		order = clickHouseLogOrder("logs.")
+		order = clickHouseLogOrder(table + ".")
 	}
-	rows, err := tx.Model(&Log{}).Order(order).Rows()
+	rows, err := tx.Table(table).Order(order).Rows()
 	if err != nil {
 		return err
 	}

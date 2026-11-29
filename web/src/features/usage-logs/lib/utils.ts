@@ -26,6 +26,7 @@ import {
   getUserMidjourneyLogs,
   getAllTaskLogs,
   getUserTaskLogs,
+  getArchivedLogs,
 } from '../api'
 import {
   LOG_TYPES,
@@ -85,6 +86,30 @@ export function getDefaultTimeRange(): { start: Date; end: Date } {
   end.setHours(23, 59, 59, 0)
 
   return { start, end }
+}
+
+/**
+ * Full UTC range of a monthly archive table (YYYYMM or YYYY-MM). Archive
+ * tables are split by UTC month, so the default filter must match that bound
+ * instead of the local "today" range.
+ */
+export function getArchiveMonthRange(month?: string): {
+  start: Date
+  end: Date
+} {
+  const normalized = (month ?? '').replaceAll('-', '')
+  if (!/^\d{6}$/.test(normalized)) {
+    return getDefaultTimeRange()
+  }
+  const year = Number(normalized.slice(0, 4))
+  const monthIndex = Number(normalized.slice(4, 6)) - 1
+  if (monthIndex < 0 || monthIndex > 11) {
+    return getDefaultTimeRange()
+  }
+  return {
+    start: new Date(Date.UTC(year, monthIndex, 1, 0, 0, 0, 0)),
+    end: new Date(Date.UTC(year, monthIndex + 1, 0, 23, 59, 59, 0)),
+  }
 }
 
 /**
@@ -256,6 +281,24 @@ export async function fetchLogsByCategory(
       isAdmin,
     })
     return isAdmin ? await getAllLogs(params) : await getUserLogs(params)
+  }
+
+  if (logCategory === 'archive') {
+    const month =
+      typeof searchParams.month === 'string' ? searchParams.month : ''
+    const range = getArchiveMonthRange(month)
+    const params = buildApiParams({
+      page,
+      pageSize,
+      searchParams: {
+        ...searchParams,
+        startTime: searchParams.startTime ?? range.start.getTime(),
+        endTime: searchParams.endTime ?? range.end.getTime(),
+      },
+      columnFilters,
+      isAdmin: true,
+    })
+    return await getArchivedLogs({ ...params, month })
   }
 
   // For drawing and task logs

@@ -73,8 +73,10 @@ func registeredSystemTaskHandlers() []SystemTaskHandler {
 	return handlers
 }
 
-// logCleanupHandler wraps the existing on-demand log cleanup task as a
+// logCleanupHandler wraps the on-demand history-log archive task as a
 // registered (non-scheduled) handler. It is created via StartLogCleanupTask.
+// Rows older than the target timestamp are moved into monthly
+// logs_archive_YYYYMM tables instead of being permanently deleted.
 type logCleanupHandler struct{}
 
 func (logCleanupHandler) Type() string { return model.SystemTaskTypeLogCleanup }
@@ -100,7 +102,7 @@ type LogCleanupState struct {
 }
 
 type LogCleanupResult struct {
-	DeletedCount int64 `json:"deleted_count"`
+	ArchivedCount int64 `json:"archived_count"`
 }
 
 var (
@@ -371,28 +373,28 @@ func runLogCleanupTask(ctx context.Context, task *model.SystemTask, runnerID str
 			break
 		}
 
-		// Track whether this pass deleted anything so a fresh recount that still
-		// reports remaining rows resumes immediately instead of waiting for the
-		// lock to expire. If a whole pass deletes nothing while rows remain, the
-		// rows cannot be removed and we fail instead of busy-looping.
+		// Track whether this pass archived anything so a fresh recount that
+		// still reports remaining rows resumes immediately instead of waiting
+		// for the lock to expire. If a whole pass archives nothing while rows
+		// remain, the rows cannot be moved and we fail instead of busy-looping.
 		progressed := false
 		for state.Remaining > 0 {
-			rowsAffected, err := model.DeleteOldLogBatch(ctx, payload.TargetTimestamp, payload.BatchSize)
+			archived, err := model.ArchiveOldLogBatch(ctx, payload.TargetTimestamp, payload.BatchSize)
 			if err != nil {
 				failSystemTask(task, runnerID, err)
 				return
 			}
-			if rowsAffected == 0 {
+			if archived == 0 {
 				break
 			}
 			progressed = true
 
-			state.Processed += rowsAffected
+			state.Processed += archived
 			if state.Total < state.Processed {
 				state.Total = state.Processed
 			}
-			if state.Remaining > rowsAffected {
-				state.Remaining -= rowsAffected
+			if state.Remaining > archived {
+				state.Remaining -= archived
 			} else {
 				state.Remaining = 0
 			}
@@ -405,7 +407,7 @@ func runLogCleanupTask(ctx context.Context, task *model.SystemTask, runnerID str
 		}
 
 		if !progressed {
-			failSystemTask(task, runnerID, errors.New("no log rows were deleted"))
+			failSystemTask(task, runnerID, errors.New("no log rows were archived"))
 			return
 		}
 	}
@@ -420,7 +422,7 @@ func runLogCleanupTask(ctx context.Context, task *model.SystemTask, runnerID str
 		return
 	}
 
-	result := LogCleanupResult{DeletedCount: state.Processed}
+	result := LogCleanupResult{ArchivedCount: state.Processed}
 	if err := model.FinishSystemTask(task.TaskID, runnerID, model.SystemTaskStatusSucceeded, result, ""); err != nil {
 		logSystemTaskLockError(ctx, task, err)
 	}

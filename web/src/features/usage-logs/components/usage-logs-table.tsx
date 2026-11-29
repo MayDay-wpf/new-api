@@ -86,8 +86,10 @@ interface UsageLogsTableProps {
 
 export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   const { t } = useTranslation()
+  const isArchive = logCategory === 'archive'
   const getColumnClassName = useCallback(
-    () => (logCategory === 'common' ? 'py-2' : 'py-3.5'),
+    () =>
+      logCategory === 'common' || logCategory === 'archive' ? 'py-2' : 'py-3.5',
     [logCategory]
   )
   const {
@@ -100,7 +102,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   const userId = useAuthStore((state) => state.auth.user?.id)
   const { data: showBillingSource = false } = useQuery({
     queryKey: ['usage-log-billing-source', isAdmin, userId],
-    enabled: logCategory === 'common' && userId != null,
+    enabled: (logCategory === 'common' || isArchive) && userId != null,
     queryFn: async () => {
       if (isAdmin) {
         const plansResult = await getAdminPlans()
@@ -225,7 +227,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     ensurePageInRange,
   })
 
-  const isCommon = logCategory === 'common'
+  const isCommon = logCategory === 'common' || isArchive
 
   return (
     <DataTablePage
@@ -234,10 +236,16 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       columns={columns as ColumnDef<Record<string, unknown>>[]}
       isLoading={isLoadingData}
       isFetching={isFetching}
-      emptyTitle={t('No Logs Found')}
-      emptyDescription={t(
-        'No usage logs available. Logs will appear here once API calls are made.'
-      )}
+      emptyTitle={
+        isArchive ? t('No archived logs match the filters') : t('No Logs Found')
+      }
+      emptyDescription={
+        isArchive
+          ? t('Try a different month or clear the filters.')
+          : t(
+              'No usage logs available. Logs will appear here once API calls are made.'
+            )
+      }
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
       tableClassName={cn(

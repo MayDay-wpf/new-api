@@ -31,7 +31,7 @@ import type { UsageLog } from './data/schema'
 /**
  * Log category for different log types
  */
-export type LogCategory = 'common' | 'drawing' | 'task'
+export type LogCategory = 'common' | 'drawing' | 'task' | 'archive'
 
 // ============================================================================
 // Filter Types
@@ -552,6 +552,30 @@ export interface GetLogsResponse {
     page: number
     page_size: number
   }
+}
+
+/** One monthly history-log archive table. */
+export interface LogArchiveMonth {
+  month: string
+  table: string
+  count: number
+  start_at: number
+  end_at: number
+}
+
+/** Aggregated numbers for one archived month. */
+export interface LogArchiveStatistics {
+  quota: number
+  count: number
+  tokens: number
+}
+
+export interface GetArchivedLogsParams extends GetLogsParams {
+  month: string
+}
+
+export interface GetLogArchiveStatsParams extends GetLogStatsParams {
+  month: string
 }
 
 export interface GetLogStatsParams {

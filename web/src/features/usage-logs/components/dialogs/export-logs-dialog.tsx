@@ -28,14 +28,18 @@ import { useStatus } from '@/hooks/use-status'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import { exportLogs } from '../../api'
+import { exportArchivedLogs, exportLogs } from '../../api'
 import {
   downloadCsv,
   getLogCsvHeader,
   getLogCsvRow,
   toCsvLine,
 } from '../../lib/export'
-import { buildApiParams, getDefaultTimeRange } from '../../lib/utils'
+import {
+  buildApiParams,
+  getArchiveMonthRange,
+  getDefaultTimeRange,
+} from '../../lib/utils'
 import { CompactDateTimeRangePicker } from '../compact-date-time-range-picker'
 import { useLogsViewScope } from '../usage-logs-provider'
 
@@ -51,6 +55,10 @@ const DEFAULT_MAX_RANGE_DAYS = 365
 export function ExportLogsDialog() {
   const { t } = useTranslation()
   const searchParams = route.useSearch()
+  const routeParams = route.useParams()
+  const isArchive = routeParams.section === 'archive'
+  const archiveMonth =
+    typeof searchParams.month === 'string' ? searchParams.month : ''
   const { canManageScope, isAdminView } = useLogsViewScope()
   const { status } = useStatus()
   const [open, setOpen] = useState(false)
@@ -67,7 +75,7 @@ export function ExportLogsDialog() {
   if (startMs !== undefined && endMs !== undefined) {
     if (endMs < startMs) {
       rangeError = t('End time must be after start time')
-    } else if (Math.min(endMs, Date.now()) - startMs > maxDays * DAY_MS) {
+    } else if (!isArchive && Math.min(endMs, Date.now()) - startMs > maxDays * DAY_MS) {
       rangeError = t('The time range cannot exceed {{days}} days', {
         days: maxDays,
       })
@@ -75,11 +83,17 @@ export function ExportLogsDialog() {
   }
   const exporting = exportedCount !== null
   const canExport =
-    startMs !== undefined && endMs !== undefined && !rangeError && !exporting
+    startMs !== undefined &&
+    endMs !== undefined &&
+    !rangeError &&
+    !exporting &&
+    (!isArchive || Boolean(archiveMonth))
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
-      const defaults = getDefaultTimeRange()
+      const defaults = isArchive
+        ? getArchiveMonthRange(archiveMonth)
+        : getDefaultTimeRange()
       setRange({
         start: searchParams.startTime
           ? new Date(searchParams.startTime)
@@ -96,35 +110,41 @@ export function ExportLogsDialog() {
 
   const handleExport = async () => {
     if (!range.start || !range.end) return
+    if (isArchive && !archiveMonth) return
     const controller = new AbortController()
     abortRef.current = controller
     const lines = [toCsvLine(getLogCsvHeader(isAdminView, t))]
     setExportedCount(0)
     try {
-      const count = await exportLogs(
-        {
-          ...buildApiParams({
-            page: 1,
-            pageSize: 1,
-            searchParams,
-            isAdmin: isAdminView,
-          }),
-          p: undefined,
-          page_size: undefined,
-          start_timestamp: Math.floor(range.start.getTime() / 1000),
-          end_timestamp: Math.floor(range.end.getTime() / 1000),
-        },
-        isAdminView,
-        {
-          signal: controller.signal,
-          onLog: (log) => {
-            lines.push(toCsvLine(getLogCsvRow(log, isAdminView, t)))
-            if (lines.length % 500 === 0) setExportedCount(lines.length - 1)
-          },
-        }
-      )
+      const params = {
+        ...buildApiParams({
+          page: 1,
+          pageSize: 1,
+          searchParams,
+          isAdmin: isAdminView,
+        }),
+        p: undefined,
+        page_size: undefined,
+        start_timestamp: Math.floor(range.start.getTime() / 1000),
+        end_timestamp: Math.floor(range.end.getTime() / 1000),
+      }
+      const onLog = (log: Parameters<typeof getLogCsvRow>[0]) => {
+        lines.push(toCsvLine(getLogCsvRow(log, isAdminView, t)))
+        if (lines.length % 500 === 0) setExportedCount(lines.length - 1)
+      }
+      const count = isArchive
+        ? await exportArchivedLogs(
+            { ...params, month: archiveMonth },
+            { signal: controller.signal, onLog }
+          )
+        : await exportLogs(params, isAdminView, {
+            signal: controller.signal,
+            onLog,
+          })
       downloadCsv(
-        `usage-logs-${dayjs(range.start).format('YYYYMMDD')}-${dayjs(range.end).format('YYYYMMDD')}.csv`,
+        isArchive
+          ? `archived-logs-${archiveMonth}-${dayjs(range.start).format('YYYYMMDD')}-${dayjs(range.end).format('YYYYMMDD')}.csv`
+          : `usage-logs-${dayjs(range.start).format('YYYYMMDD')}-${dayjs(range.end).format('YYYYMMDD')}.csv`,
         lines
       )
       toast.success(t('Exported {{count}} logs', { count }))
@@ -147,10 +167,16 @@ export function ExportLogsDialog() {
         </Button>
       }
       title={t('Export logs')}
-      description={t(
-        'Choose a time range of up to {{days}} days. The other filters on this page also apply.',
-        { days: maxDays }
-      )}
+      description={
+        isArchive
+          ? t(
+              'Export the archived logs of the selected month with the other filters on this page.'
+            )
+          : t(
+              'Choose a time range of up to {{days}} days. The other filters on this page also apply.',
+              { days: maxDays }
+            )
+      }
       contentClassName='sm:max-w-md'
       footer={
         <>

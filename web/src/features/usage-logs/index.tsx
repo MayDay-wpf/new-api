@@ -16,16 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import type { NavGroup } from '@/components/layout/types'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CacheStatsDialog } from '@/features/system-settings/general/channel-affinity/cache-stats-dialog'
 import { useSidebarConfig } from '@/hooks/use-sidebar-config'
 
+import { getLogArchiveMonths } from './api'
 import { UserInfoDialog } from './components/dialogs/user-info-dialog'
 import {
   type LogsViewScope,
@@ -53,16 +67,27 @@ const SECTION_META: Record<UsageLogsSectionId, { titleKey: string }> = {
   task: {
     titleKey: 'Task Logs',
   },
+  archive: {
+    titleKey: 'Archived Logs',
+  },
+}
+
+function formatArchiveMonth(month: string) {
+  return month.length === 6 ? `${month.slice(0, 4)}-${month.slice(4)}` : month
 }
 
 function UsageLogsContent() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const params = route.useParams()
+  const search = route.useSearch()
   const activeCategory: UsageLogsSectionId =
     params.section && isUsageLogsSectionId(params.section)
       ? params.section
       : USAGE_LOGS_DEFAULT_SECTION
+  const isArchive = activeCategory === 'archive'
+  const archiveMonth =
+    typeof search.month === 'string' ? search.month : ''
   const {
     selectedUserId,
     userInfoDialogOpen,
@@ -72,6 +97,33 @@ function UsageLogsContent() {
     setAffinityDialogOpen,
   } = useUsageLogsContext()
   const { canManageScope, viewScope, setViewScope } = useLogsViewScope()
+
+  const monthsQuery = useQuery({
+    queryKey: ['log-archive-months'],
+    queryFn: getLogArchiveMonths,
+    enabled: isArchive,
+  })
+  const months = monthsQuery.data?.success ? (monthsQuery.data.data ?? []) : []
+  const latestMonth = months[0]?.month
+  const selectedMonthCount =
+    months.find((month) => month.month === archiveMonth)?.count ?? 0
+
+  useEffect(() => {
+    if (!isArchive || archiveMonth || !latestMonth) return
+    void navigate({
+      to: '/usage-logs/$section',
+      params: { section: 'archive' },
+      search: {
+        ...search,
+        month: latestMonth,
+        page: 1,
+        startTime: undefined,
+        endTime: undefined,
+      },
+      replace: true,
+    })
+  }, [isArchive, archiveMonth, latestMonth, navigate, search])
+
   const tabNavGroups = useMemo<NavGroup[]>(
     () => [
       {
@@ -108,6 +160,24 @@ function UsageLogsContent() {
     [navigate]
   )
 
+  const handleArchiveMonthChange = useCallback(
+    (value: unknown) => {
+      if (typeof value !== 'string') return
+      void navigate({
+        to: '/usage-logs/$section',
+        params: { section: 'archive' },
+        search: {
+          ...search,
+          month: value,
+          page: 1,
+          startTime: undefined,
+          endTime: undefined,
+        },
+      })
+    },
+    [navigate, search]
+  )
+
   const handleViewScopeChange = useCallback(
     (scope: string) => {
       if (scope === 'all' || scope === 'self') {
@@ -117,10 +187,46 @@ function UsageLogsContent() {
     [setViewScope]
   )
 
-  const pageMeta =
-    activeCategory === 'common' ? SECTION_META.common : SECTION_META.task
+  // Archive browsing is always the administrator-wide view.
+  useEffect(() => {
+    if (isArchive && viewScope !== 'all') {
+      setViewScope('all')
+    }
+  }, [isArchive, viewScope, setViewScope])
+
+  const pageMeta = SECTION_META[activeCategory]
   const showTaskSwitcher =
-    activeCategory !== 'common' && visibleSections.length > 1
+    (activeCategory === 'drawing' || activeCategory === 'task') &&
+    visibleSections.length > 1
+
+  const renderArchiveContent = () => {
+    if (monthsQuery.isLoading || (months.length > 0 && !archiveMonth)) {
+      return (
+        <div className='text-muted-foreground text-sm'>{t('Loading...')}</div>
+      )
+    }
+    if (months.length === 0) {
+      return (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t('No archived logs yet')}</EmptyTitle>
+            <EmptyDescription>
+              {t(
+                'Archive history logs in System Settings → Operations → Log Settings to move old entries into monthly backup tables.'
+              )}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )
+    }
+    return (
+      <div className='flex h-full min-h-0 flex-col gap-4'>
+        <div className='min-h-0 flex-1'>
+          <UsageLogsTable logCategory='archive' />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -129,32 +235,58 @@ function UsageLogsContent() {
           {t(pageMeta.titleKey)}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
-          {canManageScope && (
-            <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
-              <TabsList>
-                <TabsTrigger value='all'>{t('All')}</TabsTrigger>
-                <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
-              </TabsList>
-            </Tabs>
+          {isArchive ? (
+            <Select
+              value={archiveMonth}
+              onValueChange={handleArchiveMonthChange}
+            >
+              <SelectTrigger className='w-52'>
+                <span className='truncate'>
+                  {archiveMonth
+                    ? `${formatArchiveMonth(archiveMonth)} · ${selectedMonthCount.toLocaleString()}`
+                    : t('Select a month')}
+                </span>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {months.map((month) => (
+                  <SelectItem key={month.month} value={month.month}>
+                    {formatArchiveMonth(month.month)} ·{' '}
+                    {month.count.toLocaleString()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            canManageScope && (
+              <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
+                <TabsList>
+                  <TabsTrigger value='all'>{t('All')}</TabsTrigger>
+                  <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )
           )}
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 flex-col gap-4'>
-            {showTaskSwitcher && (
-              <Tabs value={activeCategory} onValueChange={handleSectionChange}>
-                <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                  {visibleSections.map((section) => (
-                    <TabsTrigger key={section} value={section}>
-                      {t(SECTION_META[section].titleKey)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            )}
-            <div className='min-h-0 flex-1'>
-              <UsageLogsTable logCategory={activeCategory} />
+          {isArchive && renderArchiveContent()}
+          {!isArchive && (
+            <div className='flex h-full min-h-0 flex-col gap-4'>
+              {showTaskSwitcher && (
+                <Tabs value={activeCategory} onValueChange={handleSectionChange}>
+                  <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
+                    {visibleSections.map((section) => (
+                      <TabsTrigger key={section} value={section}>
+                        {t(SECTION_META[section].titleKey)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              )}
+              <div className='min-h-0 flex-1'>
+                <UsageLogsTable logCategory={activeCategory} />
+              </div>
             </div>
-          </div>
+          )}
         </SectionPageLayout.Content>
       </SectionPageLayout>
 

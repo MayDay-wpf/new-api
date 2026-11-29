@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
+  Archive,
   Box,
   ClipboardList,
   CreditCard,
@@ -95,6 +96,12 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Usage Logs'),
             url: '/usage-logs/common',
             icon: FileText,
+          },
+          {
+            title: t('Archived Logs'),
+            url: '/usage-logs/archive',
+            icon: Archive,
+            requiredRole: ROLE.ADMIN,
           },
           {
             title: t('Audit Logs'),

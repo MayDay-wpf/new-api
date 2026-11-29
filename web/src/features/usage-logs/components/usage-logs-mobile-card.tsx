@@ -249,9 +249,11 @@ export function UsageLogsMobileList<TData>({
   const resolvedEmptyDescription =
     emptyDescription ??
     t('No usage logs available. Logs will appear here once API calls are made.')
+  const useCommonCard =
+    logCategory === 'common' || logCategory === 'archive'
 
   if (isLoading) {
-    return <UsageLogsMobileSkeleton separate={logCategory === 'common'} />
+    return <UsageLogsMobileSkeleton separate={useCommonCard} />
   }
 
   const rows = table.getRowModel().rows
@@ -275,7 +277,7 @@ export function UsageLogsMobileList<TData>({
   return (
     <div
       className={cn(
-        logCategory === 'common'
+        useCommonCard
           ? 'min-w-0 space-y-3'
           : 'border-border/50 bg-card overflow-hidden rounded-lg border'
       )}
@@ -294,13 +296,13 @@ export function UsageLogsMobileList<TData>({
           <div
             key={row.id}
             className={cn(
-              logCategory === 'common'
+              useCommonCard
                 ? 'border-border/60 bg-card min-w-0 rounded-xl border p-3.5'
                 : 'border-border/40 border-b border-l-2 border-l-transparent p-3 transition-colors last:border-b-0',
               tintClass
             )}
           >
-            {logCategory === 'common' && (
+            {useCommonCard && (
               <CommonLogMobileCard
                 log={row.original as UsageLog}
                 cells={cells}

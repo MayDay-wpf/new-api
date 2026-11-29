@@ -44,6 +44,8 @@ export function useColumnsByCategory(
   switch (logCategory) {
     case 'common':
       return commonColumns
+    case 'archive':
+      return commonColumns
     case 'drawing':
       return drawingColumns
     case 'task':

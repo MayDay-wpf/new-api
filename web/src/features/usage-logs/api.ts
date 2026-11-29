@@ -23,12 +23,16 @@ import type { UsageLog } from './data/schema'
 import { buildQueryParams } from './lib/query-params'
 import { parseTaskArtifactsResponse } from './lib/task-artifacts'
 import type {
+  GetArchivedLogsParams,
+  GetLogArchiveStatsParams,
   GetLogsParams,
   GetLogsResponse,
   GetLogStatsParams,
   GetLogStatsResponse,
   GetMidjourneyLogsParams,
   GetTaskLogsParams,
+  LogArchiveMonth,
+  LogArchiveStatistics,
   TaskArtifactsResponse,
   UserInfo,
 } from './types'
@@ -93,22 +97,17 @@ export const getUserLogStats = (
  * log per line and ends with an API response object; a stream that ends
  * without a successful one is a failed export. Resolves with the log count.
  */
-export async function exportLogs(
-  params: GetLogsParams,
-  isAdmin: boolean,
+async function streamExport(
+  path: string,
+  params: Record<string, unknown>,
   options: { signal: AbortSignal; onLog: (log: UsageLog) => void }
 ): Promise<number> {
-  const queryParams = buildQueryParams(
-    params as unknown as Record<string, unknown>
-  )
-  const response = await fetch(
-    `${buildApiPath('/api/log', isAdmin)}/export?${queryParams}`,
-    {
-      credentials: 'include',
-      headers: await getFreshAuthHeaders(),
-      signal: options.signal,
-    }
-  )
+  const queryParams = buildQueryParams(params)
+  const response = await fetch(`${path}?${queryParams}`, {
+    credentials: 'include',
+    headers: await getFreshAuthHeaders(),
+    signal: options.signal,
+  })
   if (!response.ok || !response.body) {
     const body: unknown = await response.json().catch(() => null)
     throw createServerError(body ?? { status: response.status })
@@ -142,6 +141,30 @@ export async function exportLogs(
   return result.data?.count ?? 0
 }
 
+export async function exportLogs(
+  params: GetLogsParams,
+  isAdmin: boolean,
+  options: { signal: AbortSignal; onLog: (log: UsageLog) => void }
+): Promise<number> {
+  return streamExport(
+    `${buildApiPath('/api/log', isAdmin)}/export`,
+    params as unknown as Record<string, unknown>,
+    options
+  )
+}
+
+/** Stream the archived logs of one month, newest first. */
+export async function exportArchivedLogs(
+  params: GetArchivedLogsParams,
+  options: { signal: AbortSignal; onLog: (log: UsageLog) => void }
+): Promise<number> {
+  return streamExport(
+    '/api/log/archive/export',
+    params as unknown as Record<string, unknown>,
+    options
+  )
+}
+
 export async function getUserInfo(
   userId: number
 ): Promise<{ success: boolean; message?: string; data?: UserInfo }> {
@@ -168,6 +191,37 @@ export const getAllTaskLogs = (params: GetTaskLogsParams) =>
 
 export const getUserTaskLogs = (params: GetTaskLogsParams) =>
   fetchLogs('/api/task', params, false)
+
+// ============================================================================
+// Archived Logs API
+// ============================================================================
+
+/** List the monthly history-log archive tables, newest first. */
+export async function getLogArchiveMonths() {
+  const res = await api.get<{
+    success: boolean
+    message?: string
+    data?: LogArchiveMonth[]
+  }>('/api/log/archive/months')
+  return res.data
+}
+
+/** Query one monthly archive table with the shared log filters. */
+export const getArchivedLogs = (params: GetArchivedLogsParams) =>
+  fetchLogs('/api/log/archive', params, true)
+
+/** Aggregate quota and tokens for one archive month. */
+export async function getLogArchiveStats(params: GetLogArchiveStatsParams) {
+  const queryParams = buildQueryParams(
+    params as unknown as Record<string, unknown>
+  )
+  const res = await api.get<{
+    success: boolean
+    message?: string
+    data?: LogArchiveStatistics
+  }>(`/api/log/archive/stat?${queryParams}`)
+  return res.data
+}
 
 const taskArtifactRequestConfig = {
   skipBusinessError: true,

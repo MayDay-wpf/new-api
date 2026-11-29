@@ -74,8 +74,9 @@ function isActiveLogCleanupTask(task: LogCleanupTask | null) {
 }
 
 /**
- * The history log module of the log maintenance page. It deletes the logs
- * created before a chosen time as a background task and shows its progress.
+ * The history log module of the log maintenance page. It moves the logs
+ * created before a chosen time into monthly archive tables as a background
+ * task and shows its progress.
  */
 export function HistoryLogCleanup() {
   const { t } = useTranslation()
@@ -143,14 +144,14 @@ export function HistoryLogCleanup() {
         if (!isActiveLogCleanupTask(res.data)) {
           if (res.data.status === 'succeeded') {
             const count =
-              res.data.result?.deleted_count ?? res.data.state?.processed ?? 0
+              res.data.result?.archived_count ?? res.data.state?.processed ?? 0
             toast.success(
               count > 0
-                ? t('{{count}} log entries removed.', { count })
+                ? t('{{count}} log entries archived.', { count })
                 : t('No log entries matched the selected time.')
             )
           } else if (res.data.status === 'failed') {
-            handleServerError(res.data, t('Failed to clean logs'))
+            handleServerError(res.data, t('Failed to archive logs'))
           }
         }
       } catch {
@@ -166,7 +167,7 @@ export function HistoryLogCleanup() {
 
   const handleRequestCleanLogs = () => {
     if (!purgeTimestamp) {
-      toast.error(t('Select a timestamp before clearing logs.'))
+      toast.error(t('Select a timestamp before archiving logs.'))
       return
     }
 
@@ -175,7 +176,7 @@ export function HistoryLogCleanup() {
 
   const handleCleanLogs = async () => {
     if (!purgeTimestamp) {
-      toast.error(t('Select a timestamp before clearing logs.'))
+      toast.error(t('Select a timestamp before archiving logs.'))
       return
     }
 
@@ -183,17 +184,17 @@ export function HistoryLogCleanup() {
     try {
       const res = await startLogCleanupTask(purgeTimestamp)
       if (!res.success) {
-        throw createServerError(res, t('Failed to clean logs'))
+        throw createServerError(res, t('Failed to archive logs'))
       }
       if (!res.data) {
-        throw new Error(t('Failed to clean logs'))
+        throw new Error(t('Failed to archive logs'))
       }
       setLogCleanupTask(res.data)
       setShowConfirmDialog(false)
-      toast.success(t('Log cleanup task started.'))
+      toast.success(t('Log archiving task started.'))
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : t('Failed to clean logs')
+        error instanceof Error ? error.message : t('Failed to archive logs')
       handleServerError(error, message)
     } finally {
       setIsStartingLogCleanup(false)
@@ -208,10 +209,12 @@ export function HistoryLogCleanup() {
     >
       <div>
         <h4 id={titleId} className='font-medium'>
-          {t('Clean history logs')}
+          {t('Archive history logs')}
         </h4>
         <p className='text-muted-foreground mt-1 text-xs'>
-          {t('Remove all log entries created before the selected timestamp.')}
+          {t(
+            'Move log entries created before the selected timestamp into monthly archive tables. Archived logs stay available in Archived Logs.'
+          )}
         </p>
       </div>
       <DateTimePicker value={purgeDate} onChange={setPurgeDate} />
@@ -228,19 +231,19 @@ export function HistoryLogCleanup() {
         ))}
         <Button
           type='button'
-          variant='destructive'
+          variant='default'
           onClick={handleRequestCleanLogs}
           disabled={isStartingLogCleanup || logCleanupActive}
         >
           {isStartingLogCleanup || logCleanupActive
-            ? t('Cleaning...')
-            : t('Clean logs')}
+            ? t('Archiving...')
+            : t('Archive logs')}
         </Button>
       </div>
       {logCleanupTask && (
         <div className='rounded-md border p-3'>
           <div className='mb-2 flex items-center justify-between gap-3 text-sm'>
-            <span className='font-medium'>{t('Log cleanup progress')}</span>
+            <span className='font-medium'>{t('Log archiving progress')}</span>
             <span className='text-muted-foreground tabular-nums'>
               {logCleanupProgress}%
             </span>
@@ -263,17 +266,19 @@ export function HistoryLogCleanup() {
       <AlertDialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('Confirm log cleanup')}</AlertDialogTitle>
+            <AlertDialogTitle>{t('Confirm log archiving')}</AlertDialogTitle>
             <AlertDialogDescription>
               {formattedPurgeDate
                 ? t(
-                    'This will permanently remove all log entries created before {{date}}.',
+                    'This will move all log entries created before {{date}} into monthly archive tables.',
                     { date: formattedPurgeDate }
                   )
                 : t(
-                    'This will permanently remove log entries before the selected timestamp.'
+                    'This will move log entries before the selected timestamp into monthly archive tables.'
                   )}{' '}
-              {t('This action cannot be undone.')}
+              {t(
+                'Archived logs stay queryable in Archived Logs and are not permanently deleted.'
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -281,11 +286,10 @@ export function HistoryLogCleanup() {
               {t('Cancel')}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant='destructive'
               onClick={handleCleanLogs}
               disabled={isStartingLogCleanup}
             >
-              {isStartingLogCleanup ? t('Cleaning...') : t('Delete logs')}
+              {isStartingLogCleanup ? t('Archiving...') : t('Archive logs')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

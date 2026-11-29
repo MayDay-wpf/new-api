@@ -25,12 +25,18 @@ import { formatLogQuota } from '@/lib/format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
-import { getLogStats, getUserLogStats } from '../api'
+import { getLogArchiveStats, getLogStats, getUserLogStats } from '../api'
 import { DEFAULT_LOG_STATS } from '../constants'
-import { buildApiParams } from '../lib/utils'
+import { buildApiParams, getArchiveMonthRange } from '../lib/utils'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
+
+type StatValues = {
+  quota: number
+  count: number
+  tokens: number
+}
 
 function StatBadge(props: {
   label: string
@@ -52,11 +58,55 @@ export function CommonLogsStats() {
   const { t } = useTranslation()
   const { isAdminView: isAdmin } = useLogsViewScope()
   const searchParams = route.useSearch()
+  const routeParams = route.useParams()
+  const isArchive = routeParams.section === 'archive'
+  const archiveMonth =
+    typeof searchParams.month === 'string' ? searchParams.month : ''
   const { sensitiveVisible } = useUsageLogsContext()
 
   const { data: stats, isLoading } = useQuery({
-    queryKey: ['usage-logs-stats', isAdmin, searchParams],
-    queryFn: async () => {
+    queryKey: [
+      'usage-logs-stats',
+      isArchive ? 'archive' : isAdmin,
+      isArchive ? archiveMonth : null,
+      searchParams,
+    ],
+    queryFn: async (): Promise<StatValues> => {
+      if (isArchive) {
+        const range = getArchiveMonthRange(archiveMonth)
+        const params = buildApiParams({
+          page: 1,
+          pageSize: 1,
+          searchParams: {
+            ...searchParams,
+            startTime: searchParams.startTime ?? range.start.getTime(),
+            endTime: searchParams.endTime ?? range.end.getTime(),
+          },
+          columnFilters: [],
+          isAdmin: true,
+        })
+        const result = requireServerSuccess(
+          await getLogArchiveStats({
+            month: archiveMonth,
+            type: params.type,
+            username: params.username,
+            token_name: params.token_name,
+            model_name: params.model_name,
+            start_timestamp: params.start_timestamp,
+            end_timestamp: params.end_timestamp,
+            channel: params.channel,
+            group: params.group,
+            request_id: params.request_id,
+            upstream_request_id: params.upstream_request_id,
+          })
+        )
+        return {
+          quota: result.data?.quota ?? 0,
+          count: result.data?.count ?? 0,
+          tokens: result.data?.tokens ?? 0,
+        }
+      }
+
       const params = buildApiParams({
         page: 1,
         pageSize: 1,
@@ -69,9 +119,14 @@ export function CommonLogsStats() {
         ? requireServerSuccess(await getLogStats(params))
         : requireServerSuccess(await getUserLogStats(params))
 
-      return result.success
+      const summary = result.success
         ? result.data || DEFAULT_LOG_STATS
         : DEFAULT_LOG_STATS
+      return {
+        quota: summary.quota,
+        count: summary.rpm,
+        tokens: summary.tpm,
+      }
     },
     placeholderData: (previousData) => previousData,
   })
@@ -86,6 +141,28 @@ export function CommonLogsStats() {
     )
   }
 
+  if (isArchive) {
+    return (
+      <div className='flex flex-wrap items-center gap-2'>
+        <StatBadge
+          label={t('Requests')}
+          value={(stats?.count || 0).toLocaleString()}
+          accent='bg-sky-500/70'
+        />
+        <StatBadge
+          label={t('Usage')}
+          value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
+          accent='bg-rose-500/65'
+        />
+        <StatBadge
+          label={t('Tokens')}
+          value={(stats?.tokens || 0).toLocaleString()}
+          accent='bg-slate-400/70'
+        />
+      </div>
+    )
+  }
+
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <StatBadge
@@ -95,12 +172,12 @@ export function CommonLogsStats() {
       />
       <StatBadge
         label={t('RPM')}
-        value={stats?.rpm || 0}
+        value={stats?.count || 0}
         accent='bg-rose-500/65'
       />
       <StatBadge
         label={t('TPM')}
-        value={stats?.tpm || 0}
+        value={stats?.tokens || 0}
         accent='bg-slate-400/70'
       />
     </div>
