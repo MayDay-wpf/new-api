@@ -36,6 +36,9 @@ var defaultGroupSpecialUsableGroup = map[string]map[string]string{}
 // administrator configures a positive limit.
 var defaultGroupMaxConcurrency = map[string]int{}
 
+// groupMaxConcurrencyMap is the map the limiter reads. The registered
+// GroupRatioSetting must point at this same map, otherwise option updates land
+// in a different map and every read stays empty.
 var groupMaxConcurrencyMap = types.NewRWMap[string, int]()
 
 type GroupRatioSetting struct {
@@ -50,15 +53,14 @@ var groupRatioSetting GroupRatioSetting
 func init() {
 	groupSpecialUsableGroup := types.NewRWMap[string, map[string]string]()
 	groupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
-	groupMaxConcurrency := types.NewRWMap[string, int]()
-	groupMaxConcurrency.AddAll(defaultGroupMaxConcurrency)
+	groupMaxConcurrencyMap.AddAll(defaultGroupMaxConcurrency)
 
 	groupRatioMap.AddAll(defaultGroupRatio)
 	groupGroupRatioMap.AddAll(defaultGroupGroupRatio)
 
 	groupRatioSetting = GroupRatioSetting{
 		GroupSpecialUsableGroup: groupSpecialUsableGroup,
-		GroupMaxConcurrency:     groupMaxConcurrency,
+		GroupMaxConcurrency:     groupMaxConcurrencyMap,
 		GroupRatio:              groupRatioMap,
 		GroupGroupRatio:         groupGroupRatioMap,
 	}
@@ -72,10 +74,19 @@ func GetGroupRatioSetting() *GroupRatioSetting {
 		groupRatioSetting.GroupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
 	}
 	if groupRatioSetting.GroupMaxConcurrency == nil {
-		groupRatioSetting.GroupMaxConcurrency = types.NewRWMap[string, int]()
-		groupRatioSetting.GroupMaxConcurrency.AddAll(defaultGroupMaxConcurrency)
+		groupRatioSetting.GroupMaxConcurrency = groupMaxConcurrencyMap
 	}
 	return &groupRatioSetting
+}
+
+// groupMaxConcurrencyLive returns the map the option layer actually writes
+// into. The registered setting owns the map after startup, so reads must
+// follow it instead of a possibly stale package-level map.
+func groupMaxConcurrencyLive() *types.RWMap[string, int] {
+	if live := groupRatioSetting.GroupMaxConcurrency; live != nil {
+		return live
+	}
+	return groupMaxConcurrencyMap
 }
 
 func GetGroupRatioCopy() map[string]float64 {
@@ -139,7 +150,7 @@ func CheckGroupRatio(jsonStr string) error {
 }
 
 func GetGroupMaxConcurrencyCopy() map[string]int {
-	return groupMaxConcurrencyMap.ReadAll()
+	return groupMaxConcurrencyLive().ReadAll()
 }
 
 // GetGroupMaxConcurrency returns the per-user concurrency limit for a group.
@@ -148,7 +159,7 @@ func GetGroupMaxConcurrency(group string) int {
 	if strings.TrimSpace(group) == "" {
 		return 0
 	}
-	limit, ok := groupMaxConcurrencyMap.Get(group)
+	limit, ok := groupMaxConcurrencyLive().Get(group)
 	if !ok || limit <= 0 {
 		return 0
 	}
@@ -156,14 +167,19 @@ func GetGroupMaxConcurrency(group string) int {
 }
 
 func GroupMaxConcurrency2JSONString() string {
-	return groupMaxConcurrencyMap.MarshalJSONString()
+	return groupMaxConcurrencyLive().MarshalJSONString()
 }
 
 func UpdateGroupMaxConcurrencyByJSONString(jsonStr string) error {
 	if err := CheckGroupMaxConcurrency(jsonStr); err != nil {
 		return err
 	}
-	return types.LoadFromJsonString(groupMaxConcurrencyMap, jsonStr)
+	live := groupMaxConcurrencyLive()
+	if err := types.LoadFromJsonString(live, jsonStr); err != nil {
+		return err
+	}
+	groupRatioSetting.GroupMaxConcurrency = live
+	return nil
 }
 
 // CheckGroupMaxConcurrency validates a group -> per-user concurrency map.
