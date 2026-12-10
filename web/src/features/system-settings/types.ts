@@ -39,6 +39,24 @@ export type UpdateOptionResponse = {
   message: string
 }
 
+export type GroupConcurrencyUsageEntry = {
+  group: string
+  user_id: number
+  username: string
+  active: number
+  waiting: number
+  limit: number
+}
+
+export type GroupConcurrencyUsageResponse = {
+  success: boolean
+  message: string
+  data: {
+    limits: Record<string, number>
+    usage: GroupConcurrencyUsageEntry[]
+  }
+}
+
 export interface PasskeyDomainChange {
   rp_id: string
   legacy_rp_ids: string
@@ -161,6 +179,7 @@ export type AuthSettings = {
   PasswordRegisterEnabled: boolean
   EmailVerificationEnabled: boolean
   RegisterEnabled: boolean
+  'register_setting.schedule': string
   EmailDomainRestrictionEnabled: boolean
   EmailAliasRestrictionEnabled: boolean
   EmailDomainWhitelist: string
@@ -266,6 +285,7 @@ export type ModelSettings = {
   MaxTokenAutoGroups: number
   DefaultUseAutoGroup: boolean
   'group_ratio_setting.group_special_usable_group': string
+  'group_ratio_setting.group_max_concurrency': string
   'model_deployment.ionet.api_key': string
   'model_deployment.ionet.enabled': boolean
 }
@@ -306,6 +326,7 @@ export type BillingSettings = {
   MaxTokenAutoGroups: number
   DefaultUseAutoGroup: boolean
   'group_ratio_setting.group_special_usable_group': string
+  'group_ratio_setting.group_max_concurrency': string
   PayAddress: string
   EpayId: string
   EpayKey: string

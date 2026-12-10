@@ -177,6 +177,20 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 	}()
 
+	// Per-user, per-group concurrency: hold one slot from request start until
+	// the upstream response (including a stream) is complete. Saturation waits
+	// in a queue instead of returning an error.
+	concurrencyGroup := relayInfo.UsingGroup
+	if autoGroup := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); autoGroup != "" {
+		concurrencyGroup = autoGroup
+	}
+	releaseGroupConcurrency, acquireErr := service.AcquireGroupConcurrency(c.Request.Context(), relayInfo.UserId, concurrencyGroup)
+	if acquireErr != nil {
+		newAPIError = types.NewErrorWithStatusCode(acquireErr, types.ErrorCodeInvalidRequest, http.StatusRequestTimeout, types.ErrOptionWithSkipRetry())
+		return
+	}
+	defer releaseGroupConcurrency()
+
 	generalSettings := operation_setting.GetGeneralSetting()
 	if relayFormat == types.RelayFormatClaude && relayInfo.IsStream && generalSettings.PingIntervalEnabled {
 		stopKeepAlive := helper.StartStreamKeepAlive(c, time.Duration(generalSettings.PingIntervalSeconds)*time.Second)

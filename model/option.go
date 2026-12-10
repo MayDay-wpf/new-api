@@ -282,6 +282,9 @@ func validateOptionValue(key string, value string) error {
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}
+	if key == ratio_setting.GroupMaxConcurrencyOption {
+		return ratio_setting.CheckGroupMaxConcurrency(value)
+	}
 	return nil
 }
 

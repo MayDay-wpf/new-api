@@ -146,6 +146,7 @@ const createGroupSchema = (t: Translate) =>
     MaxTokenAutoGroups: positiveIntegerSchema(t('Enter a positive integer')),
     DefaultUseAutoGroup: z.boolean(),
     GroupSpecialUsableGroup: createJsonStringField(t),
+    GroupMaxConcurrency: createJsonStringField(t),
   })
 
 type ModelFormValues = z.infer<ReturnType<typeof createModelSchema>>
@@ -254,6 +255,7 @@ export function RatioSettingsCard({
     GroupSpecialUsableGroup: normalizeJsonString(
       groupDefaults.GroupSpecialUsableGroup
     ),
+    GroupMaxConcurrency: normalizeJsonString(groupDefaults.GroupMaxConcurrency),
   })
   const modelSchema = useMemo(() => createModelSchema(t), [t])
   const groupSchema = useMemo(() => createGroupSchema(t), [t])
@@ -291,6 +293,9 @@ export function RatioSettingsCard({
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
         groupDefaults.GroupSpecialUsableGroup
+      ),
+      GroupMaxConcurrency: formatJsonForTextarea(
+        groupDefaults.GroupMaxConcurrency
       ),
     },
   })
@@ -344,6 +349,9 @@ export function RatioSettingsCard({
       GroupSpecialUsableGroup: normalizeJsonString(
         groupDefaults.GroupSpecialUsableGroup
       ),
+      GroupMaxConcurrency: normalizeJsonString(
+        groupDefaults.GroupMaxConcurrency
+      ),
     }
 
     groupForm.reset({
@@ -355,6 +363,9 @@ export function RatioSettingsCard({
       AutoGroups: formatJsonForTextarea(groupDefaults.AutoGroups),
       GroupSpecialUsableGroup: formatJsonForTextarea(
         groupDefaults.GroupSpecialUsableGroup
+      ),
+      GroupMaxConcurrency: formatJsonForTextarea(
+        groupDefaults.GroupMaxConcurrency
       ),
     })
   }, [groupDefaults, groupForm])
@@ -422,12 +433,14 @@ export function RatioSettingsCard({
         GroupSpecialUsableGroup: normalizeJsonString(
           values.GroupSpecialUsableGroup
         ),
+        GroupMaxConcurrency: normalizeJsonString(values.GroupMaxConcurrency),
       }
 
       // Map form field names to API keys (most are 1:1, except GroupSpecialUsableGroup)
       const apiKeyMap: Record<string, string> = {
         GroupSpecialUsableGroup:
           'group_ratio_setting.group_special_usable_group',
+        GroupMaxConcurrency: 'group_ratio_setting.group_max_concurrency',
       }
 
       const updates = (

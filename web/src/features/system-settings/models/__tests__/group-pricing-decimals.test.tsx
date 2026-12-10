@@ -16,7 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { assert, expect, test } from 'vitest'
@@ -42,6 +48,7 @@ function PricingFixture() {
         autoGroups='[]'
         maxTokenAutoGroupsField={null}
         groupSpecialUsableGroup='{}'
+        groupMaxConcurrency='{}'
         onChange={(field, value) =>
           setSettings((current) => ({ ...current, [field]: value }))
         }
@@ -87,3 +94,36 @@ test.each([
     expect(input.validity.rangeUnderflow).toBe(true)
   }
 )
+
+test('max concurrency serializes positive integers', async () => {
+  const user = userEvent.setup()
+  render(<PricingFixture />)
+  const row = screen.getByDisplayValue('default').closest('tr')
+  assert(row)
+  const input = within(row).getAllByRole('spinbutton')[2] as HTMLInputElement
+
+  expect(input.value).toBe('')
+  await user.type(input, '4')
+  expect(input).toHaveValue(4)
+
+  const saved = JSON.parse(
+    screen.getByRole('status', { name: 'Saved ratios' }).textContent ?? '{}'
+  )
+  expect(JSON.parse(saved.GroupMaxConcurrency)).toEqual({ default: 4 })
+})
+
+test('max concurrency treats zero as unlimited', async () => {
+  const user = userEvent.setup()
+  render(<PricingFixture />)
+  const input = screen.getByRole('spinbutton', {
+    name: 'Max concurrent requests per user',
+  })
+
+  await user.type(input, '0')
+  await waitFor(() => {
+    const current = JSON.parse(
+      screen.getByRole('status', { name: 'Saved ratios' }).textContent ?? '{}'
+    )
+    expect(JSON.parse(current.GroupMaxConcurrency)).toEqual({})
+  })
+})

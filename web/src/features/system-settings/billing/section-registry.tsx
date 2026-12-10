@@ -52,6 +52,7 @@ const getGroupDefaults = (settings: BillingSettings) => ({
   DefaultUseAutoGroup: settings.DefaultUseAutoGroup,
   GroupSpecialUsableGroup:
     settings['group_ratio_setting.group_special_usable_group'],
+  GroupMaxConcurrency: settings['group_ratio_setting.group_max_concurrency'],
 })
 
 const BILLING_SECTIONS = [

@@ -219,6 +219,10 @@ func Register(c *gin.Context) {
 		common.ApiErrorT(c, "New user registration has been disabled by administrator")
 		return
 	}
+	if !operation_setting.IsRegisterAllowedNow() {
+		common.ApiErrorT(c, "New user registration is outside the allowed registration time window")
+		return
+	}
 	if !common.PasswordRegisterEnabled {
 		common.ApiErrorT(c, "Password registration has been disabled by administrator, please use third-party account verification")
 		return

@@ -83,6 +83,7 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
 import { safeJsonParse } from '../utils/json-parser'
+import { GroupConcurrencyUsageCard } from './group-concurrency-usage-card'
 import { GroupSpecialUsableRulesEditor } from './group-special-usable-editor'
 
 export type GroupSettingsSection =
@@ -102,6 +103,7 @@ type GroupRatioVisualEditorProps = {
   autoGroups: string
   maxTokenAutoGroupsField: ReactNode
   groupSpecialUsableGroup: string
+  groupMaxConcurrency: string
   onChange: (field: string, value: string) => void
 }
 
@@ -110,6 +112,7 @@ type GroupPricingRow = {
   name: string
   ratio: string
   topupRatio: string
+  maxConcurrency: string
   selectable: boolean
   description: string
 }
@@ -159,15 +162,18 @@ function parseNestedRatioMap(
 function buildGroupPricingRows(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
+  topupGroupRatio: string,
+  groupMaxConcurrency: string
 ): GroupPricingRow[] {
   const ratioMap = parseRatioMap(groupRatio)
   const usableMap = parseUsableMap(userUsableGroups)
   const topupMap = parseRatioMap(topupGroupRatio)
+  const concurrencyMap = parseRatioMap(groupMaxConcurrency)
   const names = new Set([
     ...Object.keys(ratioMap),
     ...Object.keys(usableMap),
     ...Object.keys(topupMap),
+    ...Object.keys(concurrencyMap),
   ])
 
   return [...names].map((name) => ({
@@ -175,6 +181,9 @@ function buildGroupPricingRows(
     name,
     ratio: String(normalizeRatio(ratioMap[name])),
     topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : '',
+    maxConcurrency: Object.hasOwn(concurrencyMap, name)
+      ? String(concurrencyMap[name])
+      : '',
     selectable: Object.hasOwn(usableMap, name),
     description: String(usableMap[name] ?? ''),
   }))
@@ -184,6 +193,7 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
   const groupRatio: Record<string, number> = {}
   const userUsableGroups: Record<string, string> = {}
   const topupGroupRatio: Record<string, number> = {}
+  const groupMaxConcurrency: Record<string, number> = {}
 
   for (const row of rows) {
     const name = row.name.trim()
@@ -196,12 +206,21 @@ function serializeGroupPricingRows(rows: GroupPricingRow[]) {
     if (topup !== '' && Number.isFinite(Number(topup))) {
       topupGroupRatio[name] = Number(topup)
     }
+    const maxConcurrency = Number(row.maxConcurrency.trim())
+    if (
+      row.maxConcurrency.trim() !== '' &&
+      Number.isFinite(maxConcurrency) &&
+      maxConcurrency > 0
+    ) {
+      groupMaxConcurrency[name] = Math.max(1, Math.floor(maxConcurrency))
+    }
   }
 
   return {
     GroupRatio: JSON.stringify(groupRatio, null, 2),
     UserUsableGroups: JSON.stringify(userUsableGroups, null, 2),
     TopupGroupRatio: JSON.stringify(topupGroupRatio, null, 2),
+    GroupMaxConcurrency: JSON.stringify(groupMaxConcurrency, null, 2),
   }
 }
 
@@ -211,18 +230,21 @@ function groupPricingSignature(rows: GroupPricingRow[]): string {
     groupRatio: parseRatioMap(serialized.GroupRatio),
     userUsableGroups: parseUsableMap(serialized.UserUsableGroups),
     topupGroupRatio: parseRatioMap(serialized.TopupGroupRatio),
+    groupMaxConcurrency: parseRatioMap(serialized.GroupMaxConcurrency),
   })
 }
 
 function sourceGroupPricingSignature(
   groupRatio: string,
   userUsableGroups: string,
-  topupGroupRatio: string
+  topupGroupRatio: string,
+  groupMaxConcurrency: string
 ): string {
   return JSON.stringify({
     groupRatio: parseRatioMap(groupRatio),
     userUsableGroups: parseUsableMap(userUsableGroups),
     topupGroupRatio: parseRatioMap(topupGroupRatio),
+    groupMaxConcurrency: parseRatioMap(groupMaxConcurrency),
   })
 }
 
@@ -277,6 +299,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
   autoGroups,
   maxTokenAutoGroupsField,
   groupSpecialUsableGroup,
+  groupMaxConcurrency,
   onChange,
 }: GroupRatioVisualEditorProps) {
   const { t, i18n } = useTranslation()
@@ -287,16 +310,18 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
     const ratioMap = parseRatioMap(groupRatio)
     const usableMap = parseUsableMap(userUsableGroups)
     const topupMap = parseRatioMap(topupGroupRatio)
+    const concurrencyMap = parseRatioMap(groupMaxConcurrency)
     const names = new Set([
       ...Object.keys(ratioMap),
       ...Object.keys(usableMap),
       ...Object.keys(topupMap),
+      ...Object.keys(concurrencyMap),
     ])
     return [...names].map((name) => ({
       name,
       ratio: normalizeRatio(ratioMap[name]),
     }))
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxConcurrency])
 
   const registryNames = useMemo(
     () => registry.map((entry) => entry.name),
@@ -370,6 +395,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
           groupRatio={groupRatio}
           userUsableGroups={userUsableGroups}
           topupGroupRatio={topupGroupRatio}
+          groupMaxConcurrency={groupMaxConcurrency}
           onChange={onChange}
           onShowDetail={setDetailGroup}
         />
@@ -464,6 +490,7 @@ export const GroupRatioVisualEditor = memo(function GroupRatioVisualEditor({
         topupGroupRatio={topupGroupRatio}
         userUsableGroups={userUsableGroups}
         groupGroupRatio={groupGroupRatio}
+        groupMaxConcurrency={groupMaxConcurrency}
         autoGroups={autoGroupsList}
         groupSpecialUsableGroup={groupSpecialUsableGroup}
       />
@@ -475,6 +502,7 @@ type GroupPricingTableProps = {
   groupRatio: string
   userUsableGroups: string
   topupGroupRatio: string
+  groupMaxConcurrency: string
   onChange: (field: string, value: string) => void
   onShowDetail: (name: string) => void
 }
@@ -483,20 +511,27 @@ function GroupPricingTable({
   groupRatio,
   userUsableGroups,
   topupGroupRatio,
+  groupMaxConcurrency,
   onChange,
   onShowDetail,
 }: GroupPricingTableProps) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [rows, setRows] = useState<GroupPricingRow[]>(() =>
-    buildGroupPricingRows(groupRatio, userUsableGroups, topupGroupRatio)
+    buildGroupPricingRows(
+      groupRatio,
+      userUsableGroups,
+      topupGroupRatio,
+      groupMaxConcurrency
+    )
   )
 
   useEffect(() => {
     const incomingSignature = sourceGroupPricingSignature(
       groupRatio,
       userUsableGroups,
-      topupGroupRatio
+      topupGroupRatio,
+      groupMaxConcurrency
     )
     setRows((currentRows) => {
       if (groupPricingSignature(currentRows) === incomingSignature) {
@@ -505,10 +540,11 @@ function GroupPricingTable({
       return buildGroupPricingRows(
         groupRatio,
         userUsableGroups,
-        topupGroupRatio
+        topupGroupRatio,
+        groupMaxConcurrency
       )
     })
-  }, [groupRatio, userUsableGroups, topupGroupRatio])
+  }, [groupRatio, userUsableGroups, topupGroupRatio, groupMaxConcurrency])
 
   const emitRows = useCallback(
     (nextRows: GroupPricingRow[]) => {
@@ -517,6 +553,7 @@ function GroupPricingTable({
       onChange('GroupRatio', serialized.GroupRatio)
       onChange('UserUsableGroups', serialized.UserUsableGroups)
       onChange('TopupGroupRatio', serialized.TopupGroupRatio)
+      onChange('GroupMaxConcurrency', serialized.GroupMaxConcurrency)
     },
     [onChange]
   )
@@ -549,6 +586,7 @@ function GroupPricingTable({
         name,
         ratio: '1',
         topupRatio: '',
+        maxConcurrency: '',
         selectable: true,
         description: '',
       },
@@ -584,201 +622,223 @@ function GroupPricingTable({
   )
 
   return (
-    <Card className={sectionCardClassName}>
-      <CardHeader className={sectionHeaderClassName}>
-        <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
-          <div>
-            <CardTitle>{t('Pricing groups')}</CardTitle>
-            <CardDescription>
-              {t(
-                'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group.'
-              )}
-            </CardDescription>
-          </div>
-          <Button onClick={addRow} size='sm' className='sm:self-start'>
-            <Plus className='mr-2 h-4 w-4' />
-            {t('Add group')}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className='flex min-w-0 flex-col gap-4'>
-          <InputGroup className='max-w-sm'>
-            <InputGroupAddon>
-              <Search aria-hidden='true' />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label={t('Search groups by name or description')}
-              placeholder={t('Search groups by name or description')}
-            />
-            {search && (
-              <InputGroupAddon align='inline-end'>
-                <InputGroupButton
-                  size='icon-xs'
-                  aria-label={t('Clear search')}
-                  onClick={() => setSearch('')}
-                >
-                  <X aria-hidden='true' />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
-          <StaticDataTable
-            tableClassName='min-w-[760px]'
-            tableProps={{ 'aria-label': t('Pricing groups') }}
-            data={visibleRows}
-            getRowKey={(row) => row._id}
-            emptyClassName='text-muted-foreground h-20 text-sm'
-            emptyContent={
-              <EmptyState
-                className='min-h-40'
-                title={
-                  query
-                    ? t('No results found')
-                    : t('No groups yet. Add a group to get started.')
-                }
-                action={
-                  query ? (
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => setSearch('')}
-                    >
-                      {t('Clear search')}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            }
-            columns={[
-              {
-                id: 'group',
-                header: t('Group name'),
-                className: 'min-w-40',
-                cell: (row) => (
-                  <Input
-                    value={row.name}
-                    aria-label={t('Group name')}
-                    onChange={(event) =>
-                      updateRow(row._id, 'name', event.target.value)
-                    }
-                    aria-invalid={duplicateNames.includes(row.name.trim())}
-                  />
-                ),
-              },
-              {
-                id: 'ratio',
-                header: t('Ratio'),
-                className: 'w-28',
-                cell: (row) => (
-                  <Input
-                    type='number'
-                    min={0}
-                    step={0.0001}
-                    value={row.ratio}
-                    aria-label={t('Ratio')}
-                    onChange={(event) =>
-                      updateRow(row._id, 'ratio', event.target.value)
-                    }
-                  />
-                ),
-              },
-              {
-                id: 'topup-ratio',
-                header: t('Top-up ratio'),
-                className: 'w-28',
-                cell: (row) => (
-                  <Input
-                    type='number'
-                    min={0}
-                    step={0.0001}
-                    value={row.topupRatio}
-                    aria-label={t('Top-up ratio')}
-                    placeholder={t('Not set')}
-                    onChange={(event) =>
-                      updateRow(row._id, 'topupRatio', event.target.value)
-                    }
-                  />
-                ),
-              },
-              {
-                id: 'selectable',
-                header: t('User selectable'),
-                className: 'w-28 text-center',
-                cell: (row) => (
-                  <div className='flex justify-center'>
-                    <Checkbox
-                      checked={row.selectable}
-                      onCheckedChange={(checked) =>
-                        updateRow(row._id, 'selectable', checked === true)
-                      }
-                      aria-label={t('User selectable')}
-                    />
-                  </div>
-                ),
-              },
-              {
-                id: 'description',
-                header: t('Description'),
-                className: 'min-w-56',
-                cell: (row) =>
-                  row.selectable ? (
-                    <Input
-                      value={row.description}
-                      aria-label={t('Group description')}
-                      placeholder={t('Group description')}
-                      onChange={(event) =>
-                        updateRow(row._id, 'description', event.target.value)
-                      }
-                    />
-                  ) : (
-                    <span className='text-muted-foreground px-3 text-sm'>
-                      -
-                    </span>
-                  ),
-              },
-              {
-                id: 'actions',
-                header: t('Actions'),
-                className: 'text-right',
-                cellClassName: 'text-right',
-                cell: (row) => (
-                  <div className='flex justify-end gap-1'>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      onClick={() => onShowDetail(row.name.trim())}
-                      disabled={!row.name.trim()}
-                      aria-label={t('Details')}
-                    >
-                      <Info className='h-4 w-4' />
-                    </Button>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      onClick={() => removeRow(row._id)}
-                      aria-label={t('Delete')}
-                    >
-                      <Trash2 className='h-4 w-4' />
-                    </Button>
-                  </div>
-                ),
-              },
-            ]}
-          />
+    <div className='space-y-6'>
+      <GroupConcurrencyUsageCard />
 
-          {duplicateNames.length > 0 && (
-            <p className='text-destructive text-sm'>
-              {t('Duplicate group names: {{names}}', {
-                names: duplicateNames.join(', '),
-              })}
-            </p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      <Card className={sectionCardClassName}>
+        <CardHeader className={sectionHeaderClassName}>
+          <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
+            <div>
+              <CardTitle>{t('Pricing groups')}</CardTitle>
+              <CardDescription>
+                {t(
+                  'All group names live here. Ratio applies when calls are billed as this group; top-up ratio applies to users whose account is in this group. Max concurrency limits simultaneous requests per user; excess requests wait in a queue.'
+                )}
+              </CardDescription>
+            </div>
+            <Button onClick={addRow} size='sm' className='sm:self-start'>
+              <Plus className='mr-2 h-4 w-4' />
+              {t('Add group')}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className='flex min-w-0 flex-col gap-4'>
+            <InputGroup className='max-w-sm'>
+              <InputGroupAddon>
+                <Search aria-hidden='true' />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label={t('Search groups by name or description')}
+                placeholder={t('Search groups by name or description')}
+              />
+              {search && (
+                <InputGroupAddon align='inline-end'>
+                  <InputGroupButton
+                    size='icon-xs'
+                    aria-label={t('Clear search')}
+                    onClick={() => setSearch('')}
+                  >
+                    <X aria-hidden='true' />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+            <StaticDataTable
+              tableClassName='min-w-[920px]'
+              tableProps={{ 'aria-label': t('Pricing groups') }}
+              data={visibleRows}
+              getRowKey={(row) => row._id}
+              emptyClassName='text-muted-foreground h-20 text-sm'
+              emptyContent={
+                <EmptyState
+                  className='min-h-40'
+                  title={
+                    query
+                      ? t('No results found')
+                      : t('No groups yet. Add a group to get started.')
+                  }
+                  action={
+                    query ? (
+                      <Button
+                        variant='outline'
+                        size='sm'
+                        onClick={() => setSearch('')}
+                      >
+                        {t('Clear search')}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              }
+              columns={[
+                {
+                  id: 'group',
+                  header: t('Group name'),
+                  className: 'min-w-40',
+                  cell: (row) => (
+                    <Input
+                      value={row.name}
+                      aria-label={t('Group name')}
+                      onChange={(event) =>
+                        updateRow(row._id, 'name', event.target.value)
+                      }
+                      aria-invalid={duplicateNames.includes(row.name.trim())}
+                    />
+                  ),
+                },
+                {
+                  id: 'ratio',
+                  header: t('Ratio'),
+                  className: 'w-28',
+                  cell: (row) => (
+                    <Input
+                      type='number'
+                      min={0}
+                      step={0.0001}
+                      value={row.ratio}
+                      aria-label={t('Ratio')}
+                      onChange={(event) =>
+                        updateRow(row._id, 'ratio', event.target.value)
+                      }
+                    />
+                  ),
+                },
+                {
+                  id: 'topup-ratio',
+                  header: t('Top-up ratio'),
+                  className: 'w-28',
+                  cell: (row) => (
+                    <Input
+                      type='number'
+                      min={0}
+                      step={0.0001}
+                      value={row.topupRatio}
+                      aria-label={t('Top-up ratio')}
+                      placeholder={t('Not set')}
+                      onChange={(event) =>
+                        updateRow(row._id, 'topupRatio', event.target.value)
+                      }
+                    />
+                  ),
+                },
+                {
+                  id: 'max-concurrency',
+                  header: t('Max concurrency'),
+                  className: 'w-32',
+                  cell: (row) => (
+                    <Input
+                      type='number'
+                      min={0}
+                      step={1}
+                      value={row.maxConcurrency}
+                      aria-label={t('Max concurrent requests per user')}
+                      placeholder={t('Unlimited')}
+                      onChange={(event) =>
+                        updateRow(row._id, 'maxConcurrency', event.target.value)
+                      }
+                    />
+                  ),
+                },
+                {
+                  id: 'selectable',
+                  header: t('User selectable'),
+                  className: 'w-28 text-center',
+                  cell: (row) => (
+                    <div className='flex justify-center'>
+                      <Checkbox
+                        checked={row.selectable}
+                        onCheckedChange={(checked) =>
+                          updateRow(row._id, 'selectable', checked === true)
+                        }
+                        aria-label={t('User selectable')}
+                      />
+                    </div>
+                  ),
+                },
+                {
+                  id: 'description',
+                  header: t('Description'),
+                  className: 'min-w-56',
+                  cell: (row) =>
+                    row.selectable ? (
+                      <Input
+                        value={row.description}
+                        aria-label={t('Group description')}
+                        placeholder={t('Group description')}
+                        onChange={(event) =>
+                          updateRow(row._id, 'description', event.target.value)
+                        }
+                      />
+                    ) : (
+                      <span className='text-muted-foreground px-3 text-sm'>
+                        -
+                      </span>
+                    ),
+                },
+                {
+                  id: 'actions',
+                  header: t('Actions'),
+                  className: 'text-right',
+                  cellClassName: 'text-right',
+                  cell: (row) => (
+                    <div className='flex justify-end gap-1'>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => onShowDetail(row.name.trim())}
+                        disabled={!row.name.trim()}
+                        aria-label={t('Details')}
+                      >
+                        <Info className='h-4 w-4' />
+                      </Button>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => removeRow(row._id)}
+                        aria-label={t('Delete')}
+                      >
+                        <Trash2 className='h-4 w-4' />
+                      </Button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+
+            {duplicateNames.length > 0 && (
+              <p className='text-destructive text-sm'>
+                {t('Duplicate group names: {{names}}', {
+                  names: duplicateNames.join(', '),
+                })}
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -1261,6 +1321,7 @@ type GroupDetailSheetProps = {
   topupGroupRatio: string
   userUsableGroups: string
   groupGroupRatio: string
+  groupMaxConcurrency: string
   autoGroups: string[]
   groupSpecialUsableGroup: string
 }
@@ -1293,6 +1354,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
 
     const entry = props.registry.find((item) => item.name === name)
     const topupMap = parseRatioMap(props.topupGroupRatio)
+    const concurrencyMap = parseRatioMap(props.groupMaxConcurrency)
     const usableMap = parseUsableMap(props.userUsableGroups)
     const overrideMap = parseNestedRatioMap(props.groupGroupRatio)
     const specialMap = safeJsonParse<Record<string, Record<string, string>>>(
@@ -1333,6 +1395,9 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     return {
       ratio: entry?.ratio,
       topupRatio: Object.hasOwn(topupMap, name) ? String(topupMap[name]) : null,
+      maxConcurrency: Object.hasOwn(concurrencyMap, name)
+        ? String(concurrencyMap[name])
+        : null,
       selectable: Object.hasOwn(usableMap, name),
       description: String(usableMap[name] ?? ''),
       incomingOverrides,
@@ -1344,6 +1409,7 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
     name,
     props.registry,
     props.topupGroupRatio,
+    props.groupMaxConcurrency,
     props.userUsableGroups,
     props.groupGroupRatio,
     props.autoGroups,
@@ -1379,6 +1445,14 @@ function GroupDetailSheet(props: GroupDetailSheetProps) {
                   <dt className='text-muted-foreground'>{t('Top-up ratio')}</dt>
                   <dd className='font-medium'>
                     {detail.topupRatio ?? t('Not set')}
+                  </dd>
+                </div>
+                <div className='flex justify-between'>
+                  <dt className='text-muted-foreground'>
+                    {t('Max concurrency')}
+                  </dt>
+                  <dd className='font-medium'>
+                    {detail.maxConcurrency ?? t('Unlimited')}
                   </dd>
                 </div>
                 <div className='flex justify-between'>

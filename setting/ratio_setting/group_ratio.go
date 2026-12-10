@@ -3,11 +3,16 @@ package ratio_setting
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/types"
 )
+
+// GroupMaxConcurrencyOption is the persisted option key for the per-user
+// maximum number of concurrent requests allowed in each group.
+const GroupMaxConcurrencyOption = "group_ratio_setting.group_max_concurrency"
 
 var defaultGroupRatio = map[string]float64{
 	"default": 1,
@@ -27,10 +32,17 @@ var groupGroupRatioMap = types.NewRWMap[string, map[string]float64]()
 
 var defaultGroupSpecialUsableGroup = map[string]map[string]string{}
 
+// defaultGroupMaxConcurrency is empty: every group is unlimited until an
+// administrator configures a positive limit.
+var defaultGroupMaxConcurrency = map[string]int{}
+
+var groupMaxConcurrencyMap = types.NewRWMap[string, int]()
+
 type GroupRatioSetting struct {
 	GroupRatio              *types.RWMap[string, float64]            `json:"group_ratio"`
 	GroupGroupRatio         *types.RWMap[string, map[string]float64] `json:"group_group_ratio"`
 	GroupSpecialUsableGroup *types.RWMap[string, map[string]string]  `json:"group_special_usable_group"`
+	GroupMaxConcurrency     *types.RWMap[string, int]                `json:"group_max_concurrency"`
 }
 
 var groupRatioSetting GroupRatioSetting
@@ -38,12 +50,15 @@ var groupRatioSetting GroupRatioSetting
 func init() {
 	groupSpecialUsableGroup := types.NewRWMap[string, map[string]string]()
 	groupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
+	groupMaxConcurrency := types.NewRWMap[string, int]()
+	groupMaxConcurrency.AddAll(defaultGroupMaxConcurrency)
 
 	groupRatioMap.AddAll(defaultGroupRatio)
 	groupGroupRatioMap.AddAll(defaultGroupGroupRatio)
 
 	groupRatioSetting = GroupRatioSetting{
 		GroupSpecialUsableGroup: groupSpecialUsableGroup,
+		GroupMaxConcurrency:     groupMaxConcurrency,
 		GroupRatio:              groupRatioMap,
 		GroupGroupRatio:         groupGroupRatioMap,
 	}
@@ -55,6 +70,10 @@ func GetGroupRatioSetting() *GroupRatioSetting {
 	if groupRatioSetting.GroupSpecialUsableGroup == nil {
 		groupRatioSetting.GroupSpecialUsableGroup = types.NewRWMap[string, map[string]string]()
 		groupRatioSetting.GroupSpecialUsableGroup.AddAll(defaultGroupSpecialUsableGroup)
+	}
+	if groupRatioSetting.GroupMaxConcurrency == nil {
+		groupRatioSetting.GroupMaxConcurrency = types.NewRWMap[string, int]()
+		groupRatioSetting.GroupMaxConcurrency.AddAll(defaultGroupMaxConcurrency)
 	}
 	return &groupRatioSetting
 }
@@ -114,6 +133,55 @@ func CheckGroupRatio(jsonStr string) error {
 	for name, ratio := range checkGroupRatio {
 		if ratio < 0 {
 			return errors.New("group ratio must be not less than 0: " + name)
+		}
+	}
+	return nil
+}
+
+func GetGroupMaxConcurrencyCopy() map[string]int {
+	return groupMaxConcurrencyMap.ReadAll()
+}
+
+// GetGroupMaxConcurrency returns the per-user concurrency limit for a group.
+// A missing entry or a non-positive value means the group is unlimited.
+func GetGroupMaxConcurrency(group string) int {
+	if strings.TrimSpace(group) == "" {
+		return 0
+	}
+	limit, ok := groupMaxConcurrencyMap.Get(group)
+	if !ok || limit <= 0 {
+		return 0
+	}
+	return limit
+}
+
+func GroupMaxConcurrency2JSONString() string {
+	return groupMaxConcurrencyMap.MarshalJSONString()
+}
+
+func UpdateGroupMaxConcurrencyByJSONString(jsonStr string) error {
+	if err := CheckGroupMaxConcurrency(jsonStr); err != nil {
+		return err
+	}
+	return types.LoadFromJsonString(groupMaxConcurrencyMap, jsonStr)
+}
+
+// CheckGroupMaxConcurrency validates a group -> per-user concurrency map.
+// Negative limits are rejected; zero or a missing entry means unlimited.
+func CheckGroupMaxConcurrency(jsonStr string) error {
+	limits := make(map[string]int)
+	if err := json.Unmarshal([]byte(jsonStr), &limits); err != nil {
+		return err
+	}
+	if limits == nil {
+		return errors.New("group max concurrency must be a JSON object")
+	}
+	for name, limit := range limits {
+		if strings.TrimSpace(name) == "" {
+			return errors.New("group name must not be empty")
+		}
+		if limit < 0 {
+			return errors.New("group max concurrency must be not less than 0: " + name)
 		}
 	}
 	return nil

@@ -23,6 +23,19 @@ func GetGroups(c *gin.Context) {
 	})
 }
 
+// GetGroupConcurrencyUsage returns the live per-user concurrency occupancy of
+// groups that currently have active or waiting relay requests.
+func GetGroupConcurrencyUsage(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data": gin.H{
+			"limits": ratio_setting.GetGroupMaxConcurrencyCopy(),
+			"usage":  service.GetGroupConcurrencyUsage(),
+		},
+	})
+}
+
 func GetUserGroups(c *gin.Context) {
 	usableGroups := make(map[string]map[string]any)
 	userGroup := ""

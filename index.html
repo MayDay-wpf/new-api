@@ -43,13 +43,13 @@
         newApiOrigin: "https://kfccrazythursday.com",
         brandName: "Snow App",
         wordmark: "SNOW APP",
-        refundEmail: "maymay5jace@gmail.com",
         routes: {
           signIn: "/sign-in",
           signUp: "/sign-up",
           dashboard: "/dashboard",
           pricing: "/pricing",
           wallet: "/wallet",
+          ticket: "/tickets",
         },
         links: {
           github: "https://github.com/MayDay-wpf/snow-app",
@@ -102,9 +102,9 @@
           service: {
             note: "服务说明 · 充值 / 订阅 / 退款 / 数据策略",
             perMonth: "/ 月",
-            goReset: "每 5 小时重置 $20 额度",
+            goReset: "每 5 小时重置 $25 额度",
             goWeekly: "每周重置 $140 额度",
-            proReset: "每 5 小时重置 $40 额度",
+            proReset: "每 5 小时重置 $50 额度",
             proWeekly: "每周重置 $300 额度",
             subscribe: "立即订阅 →",
             reliabilityTitle: "稳定、零数据保存、高效",
@@ -112,7 +112,8 @@
             topupTitle: "充值比例 1:1",
             topupDesc: "充值多少，额度到账多少。",
             refundTitle: "不限期无理由退余额",
-            refundPrefix: "退款请发送邮件至",
+            refundPrefix: "退款请发起",
+            refundLink: "工单",
           },
           workspace: {
             title: "Agent 的感官与手脚，<br />都在一个窗口里",
@@ -228,7 +229,7 @@
             signIn: "登录",
             signUp: "注册",
             pricing: "API 定价",
-            refundPrefix: "退款联系",
+            refundTicket: "退款工单",
           },
         },
 
@@ -269,9 +270,9 @@
           service: {
             note: "服務說明 · 儲值 / 訂閱 / 退款 / 資料策略",
             perMonth: "/ 月",
-            goReset: "每 5 小時重置 $20 額度",
+            goReset: "每 5 小時重置 $25 額度",
             goWeekly: "每週重置 $140 額度",
-            proReset: "每 5 小時重置 $40 額度",
+            proReset: "每 5 小時重置 $50 額度",
             proWeekly: "每週重置 $300 額度",
             subscribe: "立即訂閱 →",
             reliabilityTitle: "穩定、零資料保存、高效",
@@ -279,7 +280,8 @@
             topupTitle: "儲值比例 1:1",
             topupDesc: "儲值多少，額度到帳多少。",
             refundTitle: "不限期限無理由退餘額",
-            refundPrefix: "退款請寄送電子郵件至",
+            refundPrefix: "退款請發起",
+            refundLink: "工單",
           },
           workspace: {
             title: "Agent 的感官與手腳，<br />都在一個視窗裡",
@@ -395,7 +397,7 @@
             signIn: "登入",
             signUp: "註冊",
             pricing: "API 定價",
-            refundPrefix: "退款聯絡",
+            refundTicket: "退款工單",
           },
         },
 
@@ -436,9 +438,9 @@
           service: {
             note: "Service · Top-up / Subscription / Refund / Data policy",
             perMonth: "/ month",
-            goReset: "$20 credit, resets every 5 hours",
+            goReset: "$25 credit, resets every 5 hours",
             goWeekly: "$140 credit, resets weekly",
-            proReset: "$40 credit, resets every 5 hours",
+            proReset: "$50 credit, resets every 5 hours",
             proWeekly: "$300 credit, resets weekly",
             subscribe: "Subscribe →",
             reliabilityTitle: "Stable, zero data retention, efficient",
@@ -448,7 +450,8 @@
             topupDesc:
               "Top up any amount and receive the same amount in credit.",
             refundTitle: "Refund your balance anytime, no questions asked",
-            refundPrefix: "Email us for a refund at",
+            refundPrefix: "Refund requests: open a",
+            refundLink: "ticket",
           },
           workspace: {
             title: "Every sense and limb of the agent,<br />in one window",
@@ -572,7 +575,7 @@
             signIn: "Sign in",
             signUp: "Sign up",
             pricing: "API pricing",
-            refundPrefix: "Refund contact",
+            refundTicket: "Refund ticket",
           },
         },
       };
@@ -2852,12 +2855,13 @@
                 不限期无理由退余额
               </p>
               <p class="service-desc">
-                <span data-i18n="service.refundPrefix">退款请发送邮件至</span>
+                <span data-i18n="service.refundPrefix">退款请发起</span>
                 <a
                   class="link-gold"
-                  data-mail
-                  href="mailto:maymay5jace@gmail.com"
-                  >maymay5jace@gmail.com</a
+                  data-nav="ticket"
+                  href="/tickets"
+                  data-i18n="service.refundLink"
+                  >工单</a
                 >
               </p>
             </div>
@@ -2872,7 +2876,7 @@
                 >
               </p>
               <ul class="plan-list">
-                <li data-i18n="service.goReset">每 5 小时重置 $20 额度</li>
+                <li data-i18n="service.goReset">每 5 小时重置 $25 额度</li>
                 <li data-i18n="service.goWeekly">每周重置 $140 额度</li>
               </ul>
               <a
@@ -2892,7 +2896,7 @@
                 >
               </p>
               <ul class="plan-list">
-                <li data-i18n="service.proReset">每 5 小时重置 $40 额度</li>
+                <li data-i18n="service.proReset">每 5 小时重置 $50 额度</li>
                 <li data-i18n="service.proWeekly">每周重置 $300 额度</li>
               </ul>
               <a
@@ -3560,11 +3564,11 @@
               >Linux DO</a
             >
             <span>·</span>
-            <span
-              ><span data-i18n="footer.refundPrefix">退款联系</span>
-              <a data-mail href="mailto:maymay5jace@gmail.com"
-                >maymay5jace@gmail.com</a
-              ></span
+            <a
+              data-nav="ticket"
+              href="/tickets"
+              data-i18n="footer.refundTicket"
+              >退款工单</a
             >
           </p>
         </div>
@@ -3793,13 +3797,6 @@
           if (link) anchor.setAttribute("href", link);
           anchor.setAttribute("target", "_blank");
           anchor.setAttribute("rel", "noreferrer");
-        });
-
-        document.querySelectorAll("[data-mail]").forEach(function (anchor) {
-          anchor.setAttribute(
-            "href",
-            "mailto:" + (CFG.refundEmail || "maymay5jace@gmail.com"),
-          );
         });
 
         var year = document.getElementById("year");

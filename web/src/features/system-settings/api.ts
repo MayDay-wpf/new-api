@@ -21,6 +21,7 @@ import { api } from '@/lib/api'
 import type {
   ConfirmPaymentComplianceResponse,
   FetchUpstreamRatiosRequest,
+  GroupConcurrencyUsageResponse,
   LogCleanupTask,
   SystemOptionsResponse,
   SystemTaskListResponse,
@@ -36,6 +37,13 @@ import type {
 
 export async function getSystemOptions() {
   const res = await api.get<SystemOptionsResponse>('/api/option/')
+  return res.data
+}
+
+export async function getGroupConcurrencyUsage() {
+  const res = await api.get<GroupConcurrencyUsageResponse>(
+    '/api/option/group_concurrency'
+  )
   return res.data
 }
 

@@ -74,6 +74,7 @@ type GroupFormValues = {
   MaxTokenAutoGroups: number
   DefaultUseAutoGroup: boolean
   GroupSpecialUsableGroup: string
+  GroupMaxConcurrency: string
 }
 
 type GroupRatioFormProps = {
@@ -225,6 +226,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               />
             }
             groupSpecialUsableGroup={values.GroupSpecialUsableGroup ?? ''}
+            groupMaxConcurrency={values.GroupMaxConcurrency ?? ''}
             onChange={(field, value) =>
               handleFieldChange(field as keyof GroupFormValues, value)
             }
@@ -405,6 +407,31 @@ export const GroupRatioForm = memo(function GroupRatioForm({
                   <FormDescription>
                     {t(
                       'Nested JSON defining per-group rules for adding (+:), removing (-:), or appending usable groups.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='GroupMaxConcurrency'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Max concurrent requests per user')}</FormLabel>
+                  <FormControl>
+                    <JsonCodeEditor
+                      value={field.value}
+                      onChange={field.onChange}
+                      name={field.name}
+                      onBlur={field.onBlur}
+                      textareaRef={field.ref}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'JSON map of group → maximum concurrent requests per user. Omit a group for unlimited; excess requests wait in a queue.'
                     )}
                   </FormDescription>
                   <FormMessage />
@@ -709,6 +736,23 @@ vip          0.5     ${t('No')}                ${t('Assigned by administrator on
                 <p className='text-muted-foreground text-sm leading-6'>
                   {t(
                     'Users only see groups marked as user selectable. Non-selectable groups can still be assigned by administrators.'
+                  )}
+                </p>
+              </AccordionContent>
+            </AccordionItem>
+
+            <AccordionItem value='concurrency'>
+              <AccordionTrigger>{t('Concurrency limits')}</AccordionTrigger>
+              <AccordionContent className='space-y-3'>
+                <p className='text-muted-foreground text-sm leading-6'>
+                  {t(
+                    'A group can cap how many requests one user may run at the same time. The limit applies to each user separately, not to the whole group.'
+                  )}
+                </p>
+                <GuideCodeBlock>{`{\n  "vip": 4\n}`}</GuideCodeBlock>
+                <p className='text-muted-foreground text-sm leading-6'>
+                  {t(
+                    'A slot is held from request start until the AI response is complete, including streaming. Requests over the limit wait in a queue instead of failing.'
                   )}
                 </p>
               </AccordionContent>

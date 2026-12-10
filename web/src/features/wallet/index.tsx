@@ -36,6 +36,7 @@ import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialo
 import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { MyCouponsCard } from './components/my-coupons-card'
 import { RechargeFormCard } from './components/recharge-form-card'
+import { RefundPolicyCard } from './components/refund-policy-card'
 import { ResetCardRedeemCard } from './components/reset-card-redeem-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
@@ -67,10 +68,12 @@ interface WalletProps {
   initialShowHistory?: boolean
 }
 
-type WalletTab = 'balance' | 'subscription' | 'coupons'
+type WalletTab = 'balance' | 'subscription' | 'coupons' | 'refund'
 
 function toWalletTab(value: unknown): WalletTab {
-  if (value === 'subscription' || value === 'coupons') return value
+  if (value === 'subscription' || value === 'coupons' || value === 'refund') {
+    return value
+  }
   return 'balance'
 }
 
@@ -371,6 +374,12 @@ export function Wallet(props: WalletProps) {
                 >
                   {t('My Coupons')}
                 </TabsTrigger>
+                <TabsTrigger
+                  value='refund'
+                  className='h-full px-5 text-[15px] font-medium'
+                >
+                  {t('Refund Policy')}
+                </TabsTrigger>
               </TabsList>
             </Tabs>
 
@@ -455,6 +464,8 @@ export function Wallet(props: WalletProps) {
             </div>
 
             {activeTab === 'coupons' && <MyCouponsCard />}
+
+            {activeTab === 'refund' && <RefundPolicyCard />}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

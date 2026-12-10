@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -81,18 +82,21 @@ func WeChatAuth(c *gin.Context) {
 			return
 		}
 	} else {
-		if common.RegisterEnabled {
-			user.Username = "wechat_" + strconv.Itoa(model.GetMaxUserId()+1)
-			user.DisplayName = "WeChat User"
-			user.Role = common.RoleCommonUser
-			user.Status = common.UserStatusEnabled
-
-			if err := user.Insert(0); err != nil {
-				common.ApiError(c, err)
-				return
-			}
-		} else {
+		if !common.RegisterEnabled {
 			common.ApiErrorT(c, "New user registration has been disabled by administrator")
+			return
+		}
+		if !operation_setting.IsRegisterAllowedNow() {
+			common.ApiErrorT(c, "New user registration is outside the allowed registration time window")
+			return
+		}
+		user.Username = "wechat_" + strconv.Itoa(model.GetMaxUserId()+1)
+		user.DisplayName = "WeChat User"
+		user.Role = common.RoleCommonUser
+		user.Status = common.UserStatusEnabled
+
+		if err := user.Insert(0); err != nil {
+			common.ApiError(c, err)
 			return
 		}
 	}

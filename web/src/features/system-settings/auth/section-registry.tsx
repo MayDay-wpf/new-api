@@ -30,6 +30,7 @@ const AUTH_SECTIONS = [
     titleKey: 'Basic Authentication',
     build: (settings: AuthSettings) => (
       <BasicAuthSection
+        registerSchedule={settings['register_setting.schedule']}
         defaultValues={{
           PasswordLoginEnabled: settings.PasswordLoginEnabled,
           PasswordRegisterEnabled: settings.PasswordRegisterEnabled,

@@ -397,6 +397,16 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+	case "register_setting.schedule":
+		var schedule *operation_setting.TimeWindowSchedule
+		if err = common.UnmarshalJsonStr(option.Value.(string), &schedule); err != nil {
+			common.ApiErrorMsg(c, "registration schedule must be a JSON object")
+			return
+		}
+		if err = schedule.Validate(); err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	case "console_setting.api_info":
 		err = console_setting.ValidateConsoleSettings(option.Value.(string), "ApiInfo")
 		if err != nil {
