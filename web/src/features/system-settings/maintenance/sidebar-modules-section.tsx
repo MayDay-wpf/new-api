@@ -128,6 +128,10 @@ export function SidebarModulesSection({
         title: t('Recharge & Subscriptions'),
         description: t('Top up balance and view billing history.'),
       },
+      referral: {
+        title: t('Referral Program'),
+        description: t('Manage referral links and rebate rewards.'),
+      },
       personal: {
         title: t('Profile'),
         description: t('Personal settings and profile management.'),

@@ -246,6 +246,7 @@ func generateDefaultSidebarConfigForRole(userRole int) string {
 	defaultConfig["personal"] = map[string]any{
 		"enabled":  true,
 		"topup":    true,
+		"referral": true,
 		"personal": true,
 	}
 

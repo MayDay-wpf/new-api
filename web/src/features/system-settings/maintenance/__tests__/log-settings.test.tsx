@@ -88,7 +88,7 @@ test('the page shows the log modules in order, each with its own controls', asyn
     'Log recording',
     'Log search and export',
     'System task records',
-    'Clean history logs',
+    'Archive history logs',
     'Server Log Management',
   ])
   const recording = screen.getByRole('group', { name: 'Log recording' })
@@ -111,9 +111,9 @@ test('the page shows the log modules in order, each with its own controls', asyn
       name: 'Keep finished tasks for (days)',
     })
   ).toHaveValue(30)
-  const cleanup = screen.getByRole('group', { name: 'Clean history logs' })
+  const cleanup = screen.getByRole('group', { name: 'Archive history logs' })
   expect(
-    within(cleanup).getByRole('button', { name: 'Clean logs' })
+    within(cleanup).getByRole('button', { name: 'Archive logs' })
   ).toBeVisible()
   const server = screen.getByRole('group', { name: 'Server Log Management' })
   expect(
@@ -134,12 +134,14 @@ test('confirming a history cleanup starts the task and shows its progress in tha
     },
   })
   await renderSettings()
-  const cleanup = screen.getByRole('group', { name: 'Clean history logs' })
+  const cleanup = screen.getByRole('group', { name: 'Archive history logs' })
 
-  await user.click(within(cleanup).getByRole('button', { name: 'Clean logs' }))
+  await user.click(
+    within(cleanup).getByRole('button', { name: 'Archive logs' })
+  )
   await user.click(
     within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Delete logs',
+      name: 'Archive logs',
     })
   )
 
@@ -154,7 +156,7 @@ test('confirming a history cleanup starts the task and shows its progress in tha
     await within(cleanup).findByText('10 of 40 log entries processed.')
   ).toBeVisible()
   expect(
-    within(cleanup).getByRole('button', { name: 'Cleaning...' })
+    within(cleanup).getByRole('button', { name: 'Archiving...' })
   ).toBeDisabled()
 })
 

@@ -130,6 +130,12 @@ var TelegramBotName = ""
 var QuotaForNewUser = 0
 var QuotaForInviter = 0
 var QuotaForInvitee = 0
+
+// AffiliateRebateEnabled controls whether an inviter earns a rebate when an
+// invited user completes a top-up. AffiliateRebatePercent is the percentage of
+// the credited top-up quota added to the inviter's referral balance.
+var AffiliateRebateEnabled = false
+var AffiliateRebatePercent = 0.0
 var ChannelDisableThreshold = 5.0
 var AutomaticDisableChannelEnabled = false
 var AutomaticEnableChannelEnabled = false

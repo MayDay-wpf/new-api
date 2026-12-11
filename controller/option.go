@@ -202,8 +202,13 @@ func UpdateOption(c *gin.Context) {
 		option.Value = fmt.Sprintf("%v", option.Value)
 	}
 	switch option.Key {
-	case "QuotaForInviter", "QuotaForInvitee":
+	case "QuotaForInviter", "QuotaForInvitee", "AffiliateRebatePercent":
 		if isPositiveOptionValue(option.Value.(string)) && !operation_setting.IsPaymentComplianceConfirmed() {
+			common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
+			return
+		}
+	case "AffiliateRebateEnabled":
+		if option.Value == "true" && !operation_setting.IsPaymentComplianceConfirmed() {
 			common.ApiErrorT(c, "Payment, redemption, subscription, and invitation reward features are disabled. The administrator must confirm compliance terms before enabling them.")
 			return
 		}
@@ -278,6 +283,12 @@ func UpdateOption(c *gin.Context) {
 		err = ratio_setting.CheckGroupRatio(option.Value.(string))
 		if err != nil {
 			common.ApiError(c, err)
+			return
+		}
+	case "AffiliateRebatePercent":
+		percent, parseErr := strconv.ParseFloat(option.Value.(string), 64)
+		if parseErr != nil || percent < 0 || percent > 100 {
+			common.ApiErrorT(c, "Rebate percentage must be between 0 and 100")
 			return
 		}
 	case "gemini.safety_settings":

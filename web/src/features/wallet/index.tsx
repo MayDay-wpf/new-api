@@ -28,12 +28,10 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { getSelf } from '@/lib/api'
 
-import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BalanceTransferDialog } from './components/dialogs/balance-transfer-dialog'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
-import { TransferDialog } from './components/dialogs/transfer-dialog'
 import { MyCouponsCard } from './components/my-coupons-card'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { RefundPolicyCard } from './components/refund-policy-card'
@@ -44,7 +42,6 @@ import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from './constants'
 import {
   useTopupInfo,
   usePayment,
-  useAffiliate,
   useBalanceTransfer,
   useRedemption,
   useCreemPayment,
@@ -90,7 +87,6 @@ export function Wallet(props: WalletProps) {
   >(null)
   const [paymentLoading, setPaymentLoading] = useState<string | null>(null)
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
-  const [transferDialogOpen, setTransferDialogOpen] = useState(false)
   const [balanceTransferDialogOpen, setBalanceTransferDialogOpen] =
     useState(false)
   const [billingDialogOpen, setBillingDialogOpen] = useState(false)
@@ -121,12 +117,6 @@ export function Wallet(props: WalletProps) {
     calculatePaymentAmount,
     processPayment,
   } = usePayment()
-  const {
-    affiliateLink,
-    loading: affiliateLoading,
-    transferQuota,
-    transferring,
-  } = useAffiliate()
   const { redeeming, redeemCode } = useRedemption()
   const { transferring: balanceTransferring, transferBalance } =
     useBalanceTransfer()
@@ -261,15 +251,6 @@ export function Wallet(props: WalletProps) {
       setSubscriptionRefreshKey((key) => key + 1)
       await fetchUser()
     }
-  }
-
-  // Handle transfer
-  const handleTransfer = async (amount: number) => {
-    const success = await transferQuota(amount)
-    if (success) {
-      await fetchUser()
-    }
-    return success
   }
 
   // Handle balance transfer to another user
@@ -429,16 +410,6 @@ export function Wallet(props: WalletProps) {
                   }
                 />
               </div>
-
-              <AffiliateRewardsCard
-                user={user}
-                affiliateLink={affiliateLink}
-                onTransfer={() => setTransferDialogOpen(true)}
-                complianceConfirmed={
-                  topupInfo?.payment_compliance_confirmed !== false
-                }
-                loading={affiliateLoading}
-              />
             </div>
 
             <div
@@ -483,14 +454,6 @@ export function Wallet(props: WalletProps) {
         usdExchangeRate={effectiveUsdExchangeRate}
         selectedCoupons={selectedCoupons}
         onSelectedCouponsChange={setSelectedCoupons}
-      />
-
-      <TransferDialog
-        open={transferDialogOpen}
-        onOpenChange={setTransferDialogOpen}
-        onConfirm={handleTransfer}
-        availableQuota={user?.aff_quota ?? 0}
-        transferring={transferring}
       />
 
       <BalanceTransferDialog

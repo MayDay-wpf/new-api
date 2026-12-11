@@ -20,7 +20,6 @@ For commercial licensing, please contact support@quantumnous.com
 // Wallet Library Exports
 // ============================================================================
 
-export * from './affiliate'
 export * from './coupon'
 export * from './format'
 export * from './payment'

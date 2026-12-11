@@ -104,7 +104,13 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual([
+      'Recharge & Subscriptions',
+      'Referral Program',
+      'Support Tickets',
+      'Profile',
+      'Security & Access',
+    ])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -166,6 +172,10 @@ describe('audit log sidebar entry', () => {
       result.current.find((group) => group.id === 'general')?.items ?? []
     const usageIndex = items.findIndex((item) => item.title === 'Usage Logs')
     expect(items[usageIndex + 1]).toMatchObject({
+      title: 'Archived Logs',
+      url: '/usage-logs/archive',
+    })
+    expect(items[usageIndex + 2]).toMatchObject({
       title: 'Audit Logs',
       url: '/usage-logs/audit',
     })

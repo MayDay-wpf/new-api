@@ -65,6 +65,8 @@ const BILLING_SECTIONS = [
           QuotaForNewUser: settings.QuotaForNewUser,
           QuotaForInviter: settings.QuotaForInviter,
           QuotaForInvitee: settings.QuotaForInvitee,
+          AffiliateRebateEnabled: settings.AffiliateRebateEnabled ?? false,
+          AffiliateRebatePercent: settings.AffiliateRebatePercent ?? 0,
           TopUpLink: settings.TopUpLink,
           quota_setting: {
             trust_quota_usd: settings['quota_setting.trust_quota_usd'],

@@ -528,10 +528,12 @@ func GetAffCode(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    user.AffCode,
+	complianceConfirmed := operation_setting.IsPaymentComplianceConfirmed()
+	common.ApiSuccess(c, gin.H{
+		"aff_code":             user.AffCode,
+		"rebate_enabled":       common.AffiliateRebateEnabled && complianceConfirmed,
+		"rebate_percent":       common.AffiliateRebatePercent,
+		"compliance_confirmed": complianceConfirmed,
 	})
 	return
 }

@@ -33,6 +33,7 @@ import {
   Radio,
   ServerCog,
   Settings,
+  Share2,
   ShieldCheck,
   Ticket,
   TicketPercent,
@@ -125,6 +126,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Recharge & Subscriptions'),
             url: '/wallet',
             icon: Wallet,
+          },
+          {
+            title: t('Referral Program'),
+            url: '/referral',
+            icon: Share2,
           },
           {
             title: t('Support Tickets'),

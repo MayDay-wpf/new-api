@@ -35,7 +35,16 @@ import { useAuthStore } from '@/stores/auth-store'
 import { CommandMenu } from '../command-menu'
 import { Search } from '../search'
 
-const adminEntries = ['Channels', 'Models', 'Users', 'Redemption Codes']
+const adminEntries = [
+  'Channels',
+  'Models',
+  'User Management  Users',
+  'User Management  Subscription Management',
+  'Redemption Codes',
+  'Coupons',
+  'Subscription Plans',
+  'Tickets',
+]
 const superAdminEntries = [
   'System Info',
   'Plugins',
@@ -108,7 +117,13 @@ test('regular users only find their own console pages in search', async () => {
   const entries = await searchEntriesFor(ROLE.USER)
 
   expect(entries).toEqual(
-    expect.arrayContaining(['API Keys', 'Usage Logs', 'Wallet', 'Profile'])
+    expect.arrayContaining([
+      'API Keys',
+      'Usage Logs',
+      'Recharge & Subscriptions',
+      'Referral Program',
+      'Profile',
+    ])
   )
   for (const entry of [...adminEntries, ...superAdminEntries]) {
     expect(entries).not.toContain(entry)
